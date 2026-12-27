@@ -360,6 +360,10 @@
               <input type="number" id="goalValue" min="1" max="300" step="0.5" value="2" />
             </label>
             <label>
+              <span id="paceLabel">Prędkość (km/h)</span>
+              <input type="number" id="paceInput" min="1" max="50" step="0.1" value="4.2" />
+            </label>
+            <label>
               Min. cisza
               <select id="minSilence">
                 <option value="0">Dowolna</option>
@@ -368,7 +372,7 @@
                 <option value="92">92+ / 100</option>
               </select>
             </label>
-            <label>
+            <label style="grid-column: span 2;">
               Start
               <select id="startMode">
                 <option value="region">Punkt regionu</option>
@@ -459,9 +463,17 @@
     const MODE_CONFIG = {
       hike:   { label: "Pieszo",           speed: 4.2, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 190 },
       nordic: { label: "Nordic / Spacer",  speed: 3.5, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 195 },
-      run:    { label: "Bieganie / Trail", speed: 9.0, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 210 },
-      bike:   { label: "Rower",            speed: 15,  profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
-      gravel: { label: "Gravel",           speed: 18,  profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
+      run:    { label: "Bieganie / Trail", speed: 10.0, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 210 },
+      bike:   { label: "Rower",            speed: 20,  profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
+      gravel: { label: "Gravel",           speed: 22,  profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
+    };
+
+    const DEFAULT_PACE = {
+      hike:   { value: 4.2, unit: "km/h",   label: "Prędkość (km/h)" },
+      nordic: { value: 3.5, unit: "km/h",   label: "Prędkość (km/h)" },
+      run:    { value: 6.0, unit: "min/km", label: "Tempo (min/km)" },
+      bike:   { value: 20,  unit: "km/h",   label: "Prędkość (km/h)" },
+      gravel: { value: 22,  unit: "km/h",   label: "Prędkość (km/h)" }
     };
 
     const REGION_GROUPS = [
@@ -768,6 +780,8 @@
     const addRegionBtn = document.getElementById("addRegionBtn");
     const startModeSelect = document.getElementById("startMode");
     const startCoordsLabel = document.getElementById("startCoordsLabel");
+    const paceLabel = document.getElementById("paceLabel");
+    const paceInput = document.getElementById("paceInput");
     const preferOfficialTrailsEl = document.getElementById("preferOfficialTrails");
     const avoidAsphaltEl = document.getElementById("avoidAsphalt");
     const toggleViaBtn = document.getElementById("toggleViaBtn");
@@ -784,6 +798,24 @@
     const eleStats = document.getElementById("eleStats");
     const eleHover = document.getElementById("eleHover");
     const eleChart = document.getElementById("eleChart");
+
+    function updatePaceUI(type) {
+      const key = type === "all" ? "hike" : type;
+      const cfg = DEFAULT_PACE[key] || DEFAULT_PACE.hike;
+      paceLabel.textContent = cfg.label;
+      paceInput.value = cfg.value;
+    }
+
+    function getEffectiveSpeedKmh(type) {
+      const key = type === "all" ? "hike" : type;
+      const raw = parseFloat(paceInput.value);
+      if (!raw || raw <= 0) return (MODE_CONFIG[key] || MODE_CONFIG.hike).speed;
+      if (key === "run") {
+        // min/km -> km/h (np. 6 min/km = 10 km/h)
+        return 60 / raw;
+      }
+      return raw;
+    }
 
     // --- OVERPASS API: Kolorowe szlaki (WŁ / WYŁ) ---
     function parseTrailColor(tags) {
@@ -1240,8 +1272,8 @@
     }
 
     function estimateHours(km, type) {
-      const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
-      return +(km / cfg.speed).toFixed(1);
+      const spd = getEffectiveSpeedKmh(type);
+      return +(km / spd).toFixed(1);
     }
 
     function crowdOverlapCount(latlngs, useDynamic = false) {
@@ -1349,7 +1381,6 @@
 
     function buildDirectionalLoop(startLngLat, targetKm, type, angleOffsetDeg) {
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
-      // Podniesiony limit promienia do 0.85°, aby obsługiwać pętle gravelowe / rowerowe 150–300 km
       const r = Math.max(0.012, Math.min(0.85, targetKm / cfg.radiusFactor));
       const [lng, lat] = startLngLat;
       const toRad = d => (d * Math.PI) / 180;
@@ -1376,7 +1407,7 @@
       const type = activeType === "all" ? "hike" : activeType;
       const avoidAsphalt = avoidAsphaltEl.checked;
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
-      const targetKm = mode === "hours" ? val * cfg.speed : val;
+      const targetKm = mode === "hours" ? val * getEffectiveSpeedKmh(type) : val;
 
       const reg = REGIONS[activeRegion];
       const startMode = startModeSelect.value;
@@ -1465,7 +1496,6 @@
           }
         }
 
-        // Tolerancja odchyłki 12% — zwiększony mnożnik do 2.2 dla dużych pętli rowerowych
         if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.12) {
           const scale = Math.max(0.45, Math.min(2.2, targetKm / best.realKm));
           const retryWp = buildDirectionalLoop(start, targetKm * scale, type, best.angle);
@@ -1567,7 +1597,10 @@
     document.querySelectorAll("[data-type]").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll("[data-type]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active"); activeType = btn.dataset.type; renderRoutes();
+        btn.classList.add("active");
+        activeType = btn.dataset.type;
+        updatePaceUI(activeType);
+        renderRoutes();
       };
     });
 
@@ -1593,6 +1626,7 @@
     document.getElementById("minSilence").addEventListener("change", renderRoutes);
 
     renderRegionSelect();
+    updatePaceUI(activeType);
     updateStartUI();
     renderViaMarkers();
     renderCrowds();
