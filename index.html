@@ -465,7 +465,7 @@
     const MODE_CONFIG = {
       hike:   { label: "Pieszo",           speed: 4.2,  profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 190 },
       nordic: { label: "Nordic / Spacer",  speed: 3.5,  profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 195 },
-      run:    { label: "Bieganie / Trail", speed: 10.0, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 210 },
+      run:    { label: "Bieganie / Trail", speed: 10.0, profile: "trekking",        offroadProfile: "hiking-mountain", radiusFactor: 210 },
       bike:   { label: "Rower",            speed: 20,   profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
       gravel: { label: "Gravel",           speed: 22,   profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
     };
@@ -1396,8 +1396,10 @@
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
 
       let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
-      if (type === "hike" || type === "nordic" || type === "run") {
+      if (avoidAsphalt && (type === "hike" || type === "nordic" || type === "run")) {
         primary = "hiking-mountain";
+      } else if (!avoidAsphalt && type === "run") {
+        primary = "trekking";
       } else if (avoidAsphalt && (type === "bike" || type === "gravel")) {
         primary = "mtb-light";
       }
@@ -1513,7 +1515,6 @@
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const targetKm = mode === "hours" ? val * getEffectiveSpeedKmh(type) : val;
 
-      // Nieprzekraczalna granica odchyłki: ±3% dla biegania, ±12% dla pozostałych
       const maxTolerance = type === "run" ? 0.03 : 0.12;
       const tolPercent = type === "run" ? 3 : 12;
 
@@ -1579,10 +1580,10 @@
             const bestExt = extResults.filter(Boolean).sort((a, b) => a.score - b.score)[0];
             if (bestExt) { waypoints = bestExt.waypoints; coords = bestExt.coords; realKm = bestExt.realKm; }
           }
-          best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits: crowdOverlapCount(coords, useQuietMode), customVia: true };
+          best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits: crowdOverlapCount(coords, useQuietMode), customVia: true, isFallback: false };
         }
       } else {
-        setStatus(`Szukam propozycji #${altIndex + 1}/${MAX_ALTERNATIVES} (granica ±${tolPercent}%)...`);
+        setStatus(`Szukam propozycji #${altIndex + 1}/${MAX_ALTERNATIVES} (cel ±${tolPercent}%)...`);
         const rot = altIndex * 36;
         const candidates = [
           { name: "północno-wschodni", angle: 10 + rot },
@@ -1590,6 +1591,9 @@
           { name: "południowo-zachodni", angle: 190 + rot },
           { name: "północno-zachodni", angle: 280 + rot }
         ];
+
+        let fallbackBest = null;
+
         const results = await Promise.all(
           candidates.map(async (c) => {
             const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
@@ -1601,8 +1605,9 @@
             let coords = cleanedKm >= rawKm * 0.8 ? cleaned : rawCoords;
             let realKm = calcDistanceKm(coords);
 
-            // Do 3 szybkich prób korekty długości dla każdego kandydata
-            for (let attempt = 0; attempt < 3; attempt++) {
+            // Więcej prób dla biegania (5), aby łatwiej trafić w ±3%
+            const maxRetry = type === "run" ? 5 : 3;
+            for (let attempt = 0; attempt < maxRetry; attempt++) {
               if (isWithinTolerance(realKm)) break;
               const scale = Math.max(0.45, Math.min(2.2, targetKm / realKm));
               const retryWp = buildDirectionalLoop(start, targetKm * scale, type, c.angle);
@@ -1618,27 +1623,36 @@
               }
             }
 
-            // TWARDA GRANICA: odrzucamy wszystko poza ±3% (bieganie) lub ±12% (reszta)
-            if (!isWithinTolerance(realKm)) return null;
-
             const sig = routeSignature(coords, realKm);
             if (shownRouteSignatures.has(sig)) return null;
 
             const hits = crowdOverlapCount(coords, useQuietMode);
-            return {
-              ...c, waypoints, coords, realKm, hits, sig,
-              score: (useQuietMode ? hits * 100 : 0) + Math.abs(realKm - targetKm) * 5
+            const diffKm = Math.abs(realKm - targetKm);
+            const item = {
+              ...c, waypoints, coords, realKm, hits, sig, diffKm,
+              isFallback: !isWithinTolerance(realKm),
+              score: (useQuietMode ? hits * 100 : 0) + diffKm * 5
             };
+
+            if (!isWithinTolerance(realKm)) {
+              if (!fallbackBest || diffKm < fallbackBest.diffKm) {
+                fallbackBest = item;
+              }
+              return null;
+            }
+
+            return item;
           })
         );
-        best = results.filter(Boolean).sort((a, b) => a.score - b.score)[0] || null;
+
+        best = results.filter(Boolean).sort((a, b) => a.score - b.score)[0] || fallbackBest;
       }
 
       setGeneratingState(false);
 
       if (!best) {
-        const msg = `<strong>Możliwości wyczerpane:</strong> brak innych tras w granicach <strong>±${tolPercent}%</strong> dla celu ${targetKm.toFixed(1)} km z tego punktu startowego. Przesuń start, zmień cel lub kliknij „Wyczyść historię”, aby przeglądać propozycje od nowa.`;
-        setStatus(`Brak kolejnych tras w limicie ±${tolPercent}%`);
+        const msg = `<strong>Możliwości wyczerpane:</strong> brak innych tras dla celu ${targetKm.toFixed(1)} km z tego punktu startowego. Przesuń start, zmień cel lub kliknij „Wyczyść historię”, aby przeglądać propozycje od nowa.`;
+        setStatus("Brak kolejnych tras w tym miejscu");
         showAdvisorNote(msg);
         return;
       }
@@ -1652,6 +1666,11 @@
         : "tryb zwykły (bez analizy Overpass)";
       const viaTitle = best.customVia ? `własna pętla (${viaPoints.length} pkt)` : modeLabel;
 
+      const diffPct = Math.round((Math.abs(best.realKm - targetKm) / targetKm) * 100);
+      const fallbackNote = best.isFallback
+        ? `<br/><span style="color:#b45309;"><strong>Uwaga:</strong> brak idealnej pętli w limicie ±${tolPercent}% — pokazuję najbliższą znalezioną trasę (odchyłka ${diffPct}%).</span>`
+        : "";
+
       const routeObj = {
         id: "gen-" + Date.now(), region: activeRegion, type,
         trailName: best.customVia ? `przez ${viaPoints.length} pkt` : `wariant ${best.name}`,
@@ -1662,7 +1681,7 @@
       };
 
       customRoutes.unshift(routeObj);
-      showAdvisorNote(`<strong>Gotowe (wariant #${altIndex + 1}):</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.`);
+      showAdvisorNote(`<strong>Gotowe (wariant #${altIndex + 1}):</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.${fallbackNote}`);
       setStatus("Gotowe — trasa wyświetlona na czerwono");
       await showRouteOnMap(routeObj);
       renderRoutes();
@@ -1673,7 +1692,7 @@
     altBtn.addEventListener("click", () => {
       if (altIndex + 1 >= MAX_ALTERNATIVES) {
         const tolPercent = (activeType === "run") ? 3 : 12;
-        showAdvisorNote(`<strong>Możliwości wyczerpane:</strong> pokazano już wszystkie ${MAX_ALTERNATIVES} propozycji w granicach <strong>±${tolPercent}%</strong>. Kliknij „Wyczyść historię” lub przesuń punkt startu.`);
+        showAdvisorNote(`<strong>Możliwości wyczerpane:</strong> pokazano już wszystkie ${MAX_ALTERNATIVES} propozycji (limit ±${tolPercent}%). Kliknij „Wyczyść historię” lub przesuń punkt startu.`);
         setStatus("Wykorzystano 10 propozycji — brak kolejnych");
         return;
       }
