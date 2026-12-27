@@ -546,28 +546,42 @@
 
     async function fetchBRouterCoords(waypoints, type) {
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
-      const lonlats = waypoints.map(p => `${p[0]},${p[1]}`).join("|");
-      const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${cfg.profile}&alternativeidx=0&format=geojson`;
-      try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const geo = await res.json();
-        return geo.features[0].geometry.coordinates.map(c => [c[1], c[0]]);
-      } catch {
-        return waypoints.map(p => [p[1], p[0]]);
+      const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
+      // Kolejność profili: najpierw preferowany, potem bezpieczne fallbacki, żeby zawsze trzymało się dróg/ścieżek
+      const profiles = [cfg.profile, "trekking", "shortest"];
+
+      for (const profile of profiles) {
+        const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${profile}&alternativeidx=0&format=geojson`;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const geo = await res.json();
+          if (geo && geo.features && geo.features[0] && geo.features[0].geometry.coordinates.length > 2) {
+            return geo.features[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          }
+        } catch (err) {
+          console.warn("BRouter error for profile:", profile, err);
+        }
       }
+      // Zwracamy null zamiast rysować proste linie przez las!
+      return null;
     }
 
     async function fetchBRouterTrack(route) {
       if (routeCache[route.id]) return routeCache[route.id];
       setStatus("Dociąganie trasy do szlaków...");
       const coords = await fetchBRouterCoords(route.waypoints, route.type);
+      if (!coords) {
+        setStatus("BRouter nie odpowiedział — spróbuj ponownie za chwilę.");
+        return null;
+      }
       routeCache[route.id] = coords;
       setStatus("Gotowe — trasa wyświetlona na czerwono");
       return coords;
     }
 
     function downloadGPX(title, latlngs) {
+      if (!latlngs || !latlngs.length) return;
       const pts = latlngs.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join("\n");
       const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Silent Outdoor">\n  <trk>\n    <name>${title}</name>\n    <trkseg>\n${pts}\n    </trkseg>\n  </trk>\n</gpx>`;
       const blob = new Blob([gpx], { type: "application/gpx+xml" });
@@ -581,6 +595,7 @@
       routeGroup.clearLayers();
       activeRouteId = route.id;
       const latlngs = route.coords ? route.coords : await fetchBRouterTrack(route);
+      if (!latlngs) return null;
 
       // Biała obwódka pod spodem, żeby jaskrawa czerwień wyraźnie odcinała się od mapy i innych szlaków
       L.polyline(latlngs, {
@@ -684,16 +699,21 @@
       for (const c of candidates) {
         let waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
         let rawCoords = await fetchBRouterCoords(waypoints, type);
+        await new Promise(r => setTimeout(r, 250));
+        if (!rawCoords) continue;
+
         let coords = removeDeadEnds(rawCoords, 150);
         let realKm = calcDistanceKm(coords);
 
-        // Jeśli trasa mocno odbiega od celu (> 25% różnicy), przeskaluj promień i przelicz raz jeszcze
         if (realKm > 0 && Math.abs(realKm - targetKm) / targetKm > 0.25) {
           const correctedTarget = targetKm * (targetKm / realKm);
           waypoints = buildDirectionalLoop(start, correctedTarget, type, c.angle);
-          rawCoords = await fetchBRouterCoords(waypoints, type);
-          coords = removeDeadEnds(rawCoords, 150);
-          realKm = calcDistanceKm(coords);
+          const retryCoords = await fetchBRouterCoords(waypoints, type);
+          await new Promise(r => setTimeout(r, 250));
+          if (retryCoords) {
+            coords = removeDeadEnds(retryCoords, 150);
+            realKm = calcDistanceKm(coords);
+          }
         }
 
         const hits = crowdOverlapCount(coords);
@@ -703,6 +723,15 @@
         if (!best || score < best.score) {
           best = { ...c, waypoints, coords, realKm, hits, score };
         }
+      }
+
+      generateBtn.disabled = false;
+      generateBtn.textContent = "Doradź najcichszą pętlę";
+
+      if (!best) {
+        setStatus("BRouter chwilowo nie odpowiedział — spróbuj kliknąć jeszcze raz za kilka sekund.");
+        showAdvisorNote("<strong>Brak połączenia z silnikiem tras (BRouter).</strong> Nie narysowałem prostej linii na przełaj — kliknij ponownie za chwilę.");
+        return;
       }
 
       const silenceScore = best.hits === 0 ? 96 : Math.max(70, 94 - best.hits * 4);
@@ -724,8 +753,6 @@
       };
 
       customRoutes.unshift(routeObj);
-      generateBtn.disabled = false;
-      generateBtn.textContent = "Doradź najcichszą pętlę";
 
       showAdvisorNote(
         `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}. Ślepe wjazdy zostały przycięte, a trasa jest zaznaczona jaskrawą czerwienią.`
