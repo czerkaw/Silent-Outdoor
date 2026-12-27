@@ -1095,14 +1095,31 @@
       generateBtn.disabled = true;
       let best = null;
 
-      if (viaPoints.length > 0) {
+    if (viaPoints.length > 0) {
         generateBtn.textContent = "Wyznaczam trasę przez Twoje punkty...";
         setStatus(`Łączę start z ${viaPoints.length} punktami pośrednimi...`);
-        const waypoints = [start, ...viaPoints, start];
-        const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true);
+        let waypoints = [start, ...viaPoints, start];
+        let rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true);
         if (rawCoords) {
-          const coords = removeDeadEnds(rawCoords, 30);
-          const realKm = calcDistanceKm(coords);
+          let coords = removeDeadEnds(rawCoords, 30);
+          let realKm = calcDistanceKm(coords);
+
+          // Jeśli trasa przez wybrane punkty jest krótsza niż cel (np. 12 km zamiast 25 km),
+          // dokładamy pętlę rozszerzającą przy ostatnim punkcie, żeby dobić do zadanego dystansu
+          if (realKm > 0 && realKm < targetKm * 0.85) {
+            setStatus(`Trasa ma ${realKm} km — wydłużam do ~${targetKm.toFixed(0)} km...`);
+            const missingKm = targetKm - realKm;
+            const anchor = viaPoints[viaPoints.length - 1];
+            const extLoop = buildDirectionalLoop(anchor, missingKm, type, 45);
+            const extendedWaypoints = [start, ...viaPoints, ...extLoop.slice(1, -1), start];
+            const extRaw = await fetchBRouterCoords(extendedWaypoints, type, avoidAsphalt, true);
+            if (extRaw) {
+              waypoints = extendedWaypoints;
+              coords = removeDeadEnds(extRaw, 30);
+              realKm = calcDistanceKm(coords);
+            }
+          }
+
           const hits = crowdOverlapCount(coords);
           best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits, customVia: true };
         }
