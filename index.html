@@ -100,7 +100,7 @@
       flex-direction: column;
       gap: 8px;
     }
-    .filter-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .filter-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .planner {
       background: #f8faf8;
       border: 1px solid #dce6df;
@@ -405,18 +405,31 @@
           <div class="start-hint">
             <span id="startCoordsLabel">Start: domyślny punkt regionu</span>
           </div>
-          <button class="btn btn-primary" id="generateBtn">Doradź najcichszą pętlę</button>
+
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-primary" id="generateBtn" style="flex:1;">Doradź najcichszą pętlę</button>
+            <button class="btn" id="altBtn" style="white-space:nowrap;" title="Wygeneruj inny wariant trasy">Inna propozycja</button>
+          </div>
+          <div class="start-hint" style="justify-content:flex-end;">
+            <button type="button" class="link-btn" id="clearHistoryBtn" style="color:#dc2626;">Wyczyść wcześniejsze propozycje</button>
+          </div>
           <div class="advisor-box" id="advisorBox"></div>
         </div>
 
         <div class="filter-row">
           <label class="gpx-label" for="gpxInput">+ Wgraj GPX</label>
           <input type="file" id="gpxInput" accept=".gpx" hidden />
-          <label style="font-size:12px; color:#4b5563; display:flex; align-items:center; gap:4px; cursor:pointer;">
+          <button type="button" class="btn" id="loadColorTrailsBtn" style="font-size:11px; padding:5px 9px;">Załaduj kolorowe szlaki</button>
+        </div>
+        <div class="filter-row" style="font-size:11px; color:#4b5563;">
+          <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
             <input type="checkbox" id="trailsToggle" checked /> Szlaki piesze
           </label>
-          <label style="font-size:12px; color:#4b5563; display:flex; align-items:center; gap:4px; cursor:pointer;">
-            <input type="checkbox" id="crowdsToggle" /> Pokaż strefy tłumu
+          <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="crowdsToggle" /> Strefy tłumu
+          </label>
+          <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="closuresToggle" checked /> Ostrzeżenia zimowe
           </label>
         </div>
       </div>
@@ -612,6 +625,27 @@
       }
     };
 
+    const SEASONAL_CLOSURES = [
+      {
+        name: "Karkonosze: zamknięcie zimowe (rejon Kotła Małego Stawu)",
+        coords: [[50.746, 15.698], [50.742, 15.706], [50.739, 15.712]],
+        note: "Odcinek bywa zamykany zimą (zagrożenie lawinowe) — sprawdź komunikat KPN."
+      },
+      {
+        name: "Tatry: odcinek zamykany sezonowo",
+        coords: [[49.218, 20.056], [49.212, 20.062]],
+        note: "Sprawdź aktualne komunikaty TPN przed wyjściem."
+      }
+    ];
+
+    const TRAIL_COLOR_MAP = {
+      red: "#dc2626",
+      blue: "#2563eb",
+      green: "#16a34a",
+      yellow: "#eab308",
+      black: "#111827"
+    };
+
     const customRegionKeys = [];
     function loadCustomRegions() {
       try {
@@ -671,6 +705,7 @@
     let awaitingMapClick = false;
     let pickingVia = false;
     let viaPoints = [];
+    let altIndex = 0;
     const routeCache = {};
     const customRoutes = [];
 
@@ -695,7 +730,7 @@
     cyclOsm.addTo(map);
 
     const trailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {
-      maxZoom: 18, opacity: 0.85, attribution: "&copy; Waymarked Trails"
+      maxZoom: 18, opacity: 0.9, attribution: "&copy; Waymarked Trails"
     }).addTo(map);
 
     const cyclingTrailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png", {
@@ -716,8 +751,9 @@
       { position: "topright" }
     ).addTo(map);
 
-    // Domyślnie ukryte — działają w pamięci apki bez zaśmiecania mapy kółkami
-    const crowdGroup = L.layerGroup();
+    const crowdGroup = L.layerGroup(); // domyślnie ukryte — działają w pamięci apki
+    const colorTrailsGroup = L.layerGroup().addTo(map);
+    const seasonalClosuresGroup = L.layerGroup().addTo(map);
     const viaGroup = L.layerGroup().addTo(map);
     const routeGroup = L.layerGroup().addTo(map);
     let startMarker = null;
@@ -735,10 +771,83 @@
     const viaListLabel = document.getElementById("viaListLabel");
     const advisorBox = document.getElementById("advisorBox");
     const generateBtn = document.getElementById("generateBtn");
+    const altBtn = document.getElementById("altBtn");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const loadColorTrailsBtn = document.getElementById("loadColorTrailsBtn");
     const elePanel = document.getElementById("elePanel");
     const eleStats = document.getElementById("eleStats");
     const eleHover = document.getElementById("eleHover");
     const eleChart = document.getElementById("eleChart");
+
+    function parseTrailColor(tags) {
+      if (tags.colour && TRAIL_COLOR_MAP[tags.colour.toLowerCase()]) {
+        return TRAIL_COLOR_MAP[tags.colour.toLowerCase()];
+      }
+      const sym = (tags["osmc:symbol"] || "").toLowerCase();
+      for (const [key, hex] of Object.entries(TRAIL_COLOR_MAP)) {
+        if (sym.startsWith(key + ":")) return hex;
+      }
+      return null;
+    }
+
+    async function loadColoredTrailsInView() {
+      if (map.getZoom() < 12) {
+        setStatus("Przybliż mapę (zoom 12+), aby załadować kolorowe ślady szlaków.");
+        return;
+      }
+      const b = map.getBounds();
+      const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+      const query = `[out:json][timeout:15];relation["route"="hiking"](${bbox});out geom;`;
+      const url = "https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(query);
+
+      try {
+        loadColorTrailsBtn.disabled = true;
+        setStatus("Pobieranie kolorowych szlaków z OSM...");
+        const res = await fetch(url);
+        const data = await res.json();
+        colorTrailsGroup.clearLayers();
+
+        let count = 0;
+        (data.elements || []).forEach(rel => {
+          const color = parseTrailColor(rel.tags || {});
+          if (!color || !rel.members) return;
+          const name = (rel.tags && (rel.tags.name || rel.tags.ref)) || "Szlak turystyczny";
+
+          rel.members.forEach(m => {
+            if (m.type === "way" && m.geometry && m.geometry.length > 1) {
+              const pts = m.geometry.map(p => [p.lat, p.lon]);
+              L.polyline(pts, {
+                color,
+                weight: 4,
+                opacity: 0.9,
+                smoothFactor: 0.5
+              }).bindPopup(`<strong>${name}</strong>`).addTo(colorTrailsGroup);
+              count++;
+            }
+          });
+        });
+        setStatus(`Załadowano ${count} odcinków szlaków w kolorach.`);
+      } catch (e) {
+        setStatus("Nie udało się pobrać szlaków z Overpass API.");
+      } finally {
+        loadColorTrailsBtn.disabled = false;
+      }
+    }
+
+    loadColorTrailsBtn.addEventListener("click", loadColoredTrailsInView);
+
+    function renderSeasonalClosures() {
+      seasonalClosuresGroup.clearLayers();
+      SEASONAL_CLOSURES.forEach(item => {
+        L.polyline(item.coords, {
+          color: "#111827", weight: 6, dashArray: "8 8", opacity: 0.9
+        }).bindPopup(`<strong>⚠️ ${item.name}</strong><br/>${item.note}`).addTo(seasonalClosuresGroup);
+
+        L.polyline(item.coords, {
+          color: "#facc15", weight: 3, dashArray: "8 8", dashOffset: "8", opacity: 0.95
+        }).addTo(seasonalClosuresGroup);
+      });
+    }
 
     function calcElevationStats(latlngs) {
       const eles = latlngs.map(p => (p.length >= 3 && typeof p[2] === "number" ? p[2] : null)).filter(v => v !== null);
@@ -909,9 +1018,11 @@
       elePanel.style.display = "none";
       activeEleData = null;
       hideSyncCursor();
+      colorTrailsGroup.clearLayers();
       customStartLngLat = null;
       viaPoints = [];
       pickingVia = false;
+      altIndex = 0;
       if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
       renderViaMarkers();
       updateStartUI();
@@ -982,6 +1093,7 @@
       activeRouteId = null;
       pickingVia = false;
       awaitingMapClick = false;
+      altIndex = 0;
       advisorBox.style.display = "none";
       elePanel.style.display = "none";
       startModeSelect.value = "region";
@@ -989,6 +1101,22 @@
       updateStartUI();
       renderRoutes();
       setStatus("Wyczyszczono mapę");
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      if (!customRoutes.length) {
+        setStatus("Brak wygenerowanych propozycji do usunięcia");
+        return;
+      }
+      customRoutes.length = 0;
+      activeRouteId = null;
+      routeGroup.clearLayers();
+      hideSyncCursor();
+      activeEleData = null;
+      elePanel.style.display = "none";
+      advisorBox.style.display = "none";
+      renderRoutes();
+      setStatus("Skasowano wcześniejsze propozycje");
     });
 
     startModeSelect.addEventListener("change", () => {
@@ -1020,9 +1148,11 @@
     document.getElementById("trailsToggle").addEventListener("change", (e) => {
       if (e.target.checked) map.addLayer(trailsLayer); else map.removeLayer(trailsLayer);
     });
-
     document.getElementById("crowdsToggle").addEventListener("change", (e) => {
       if (e.target.checked) map.addLayer(crowdGroup); else map.removeLayer(crowdGroup);
+    });
+    document.getElementById("closuresToggle").addEventListener("change", (e) => {
+      if (e.target.checked) map.addLayer(seasonalClosuresGroup); else map.removeLayer(seasonalClosuresGroup);
     });
 
     function setStatus(text) { document.getElementById("statusBox").textContent = text; }
@@ -1066,22 +1196,22 @@
       return hits;
     }
 
-    async function fetchBRouterCoords(waypoints, type, avoidAsphalt = true, allowFallback = false) {
+    async function fetchBRouterCoords(waypoints, type, avoidAsphalt = true, allowFallback = false, altIdx = 0) {
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const preferOfficial = preferOfficialTrailsEl.checked;
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
 
       let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
       if (type === "hike" || type === "nordic" || type === "run") {
-        primary = "hiking-mountain"; // najmocniej trzyma się lasu, szlaków i omija asfalt / główne drogi
+        primary = "hiking-mountain";
       } else if (avoidAsphalt && (type === "bike" || type === "gravel")) {
-        primary = "mtb-light"; // leśne dukty i szutry zamiast głównych szos
+        primary = "mtb-light";
       }
 
       const profiles = allowFallback ? [primary, preferOfficial ? "hiking-mountain" : "trekking"] : [primary];
 
       for (const profile of profiles) {
-        const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${profile}&alternativeidx=0&format=geojson`;
+        const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${profile}&alternativeidx=${altIdx % 4}&format=geojson`;
         try {
           const res = await fetch(url);
           if (!res.ok) continue;
@@ -1097,7 +1227,7 @@
     async function fetchBRouterTrack(route) {
       if (routeCache[route.id]) return routeCache[route.id];
       setStatus("Dociąganie trasy do szlaków...");
-      const coords = await fetchBRouterCoords(route.waypoints, route.type, avoidAsphaltEl.checked, true);
+      const coords = await fetchBRouterCoords(route.waypoints, route.type, avoidAsphaltEl.checked, true, 0);
       if (!coords) { setStatus("BRouter nie odpowiedział — spróbuj ponownie za chwilę."); return null; }
       routeCache[route.id] = coords;
       setStatus("Gotowe — trasa wyświetlona na czerwono");
@@ -1169,6 +1299,12 @@
       ];
     }
 
+    altBtn.addEventListener("click", () => {
+      altIndex = (altIndex + 1) % 4;
+      setStatus(`Szukam innej propozycji (wariant #${altIndex + 1})...`);
+      generateBtn.click();
+    });
+
     generateBtn.addEventListener("click", async () => {
       const mode = document.getElementById("goalMode").value;
       const val = Math.max(1, parseFloat(document.getElementById("goalValue").value) || 2);
@@ -1191,33 +1327,31 @@
 
       if (viaPoints.length > 0) {
         generateBtn.textContent = "Wyznaczam trasę przez Twoje punkty...";
-        setStatus(`Łączę start z ${viaPoints.length} punktami pośrednimi...`);
+        setStatus(`Łączę start z ${viaPoints.length} punktami pośrednimi (wariant #${altIndex + 1})...`);
         let waypoints = [start, ...viaPoints, start];
-        let rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true);
+        // Nie uruchamiamy removeDeadEnds dla własnych punktów użytkownika, żeby nie wycinało pętli przez skrzyżowania
+        let rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true, altIndex);
         if (rawCoords) {
-          let coords = removeDeadEnds(rawCoords, 35);
+          let coords = rawCoords;
           let realKm = calcDistanceKm(coords);
 
           if (realKm > 0 && realKm < targetKm * 0.88) {
-            setStatus(`Trasa ma ${realKm} km — szukam leśnego przedłużenia bez ślepych odnóg...`);
+            setStatus(`Trasa ma ${realKm} km — szukam leśnego przedłużenia...`);
             const missingKm = (targetKm - realKm) * 0.72;
             const anchor = viaPoints[viaPoints.length - 1];
-            const angles = [45, 135, 225, 315];
+            const angles = [45, 135, 225, 315].map(a => a + altIndex * 45);
 
             const extResults = await Promise.all(
               angles.map(async (angle) => {
                 const extLoop = buildDirectionalLoop(anchor, missingKm, type, angle);
                 const extendedWaypoints = [start, ...viaPoints, ...extLoop.slice(1, -1), start];
-                const extRaw = await fetchBRouterCoords(extendedWaypoints, type, avoidAsphalt, false);
+                const extRaw = await fetchBRouterCoords(extendedWaypoints, type, avoidAsphalt, false, altIndex);
                 if (!extRaw) return null;
-                const rawExtKm = calcDistanceKm(extRaw);
-                const extCoords = removeDeadEnds(extRaw, 35);
-                const extKm = calcDistanceKm(extCoords);
-                const deadEndKm = Math.max(0, rawExtKm - extKm);
-                const extHits = crowdOverlapCount(extCoords);
+                const extKm = calcDistanceKm(extRaw);
+                const extHits = crowdOverlapCount(extRaw);
                 return {
-                  waypoints: extendedWaypoints, coords: extCoords, realKm: extKm, hits: extHits,
-                  score: extHits * 100 + Math.abs(extKm - targetKm) * 6 + deadEndKm * 40
+                  waypoints: extendedWaypoints, coords: extRaw, realKm: extKm, hits: extHits,
+                  score: extHits * 100 + Math.abs(extKm - targetKm) * 6
                 };
               })
             );
@@ -1228,17 +1362,18 @@
         }
       } else {
         generateBtn.textContent = "Analizuję równolegle 4 kierunki...";
-        setStatus("Szybkie sprawdzanie 4 kierunków (priorytet: las i szlaki)...");
+        setStatus(`Szybkie sprawdzanie 4 kierunków (wariant #${altIndex + 1})...`);
+        const rot = altIndex * 45;
         const candidates = [
-          { name: "północno-wschodni", angle: 15 },
-          { name: "południowo-wschodni", angle: 105 },
-          { name: "południowo-zachodni", angle: 195 },
-          { name: "północno-zachodni", angle: 285 }
+          { name: "północno-wschodni", angle: 15 + rot },
+          { name: "południowo-wschodni", angle: 105 + rot },
+          { name: "południowo-zachodni", angle: 195 + rot },
+          { name: "północno-zachodni", angle: 285 + rot }
         ];
         const results = await Promise.all(
           candidates.map(async (c) => {
             const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
-            const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false);
+            const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false, altIndex);
             if (!rawCoords) return null;
             const rawKm = calcDistanceKm(rawCoords);
             const coords = removeDeadEnds(rawCoords, 35);
@@ -1251,8 +1386,8 @@
         best = results.filter(Boolean).sort((a, b) => a.score - b.score)[0] || null;
 
         if (!best) {
-          const waypoints = buildDirectionalLoop(start, targetKm, type, 15);
-          const fb = await fetchBRouterCoords(waypoints, type, false, true);
+          const waypoints = buildDirectionalLoop(start, targetKm, type, 15 + rot);
+          const fb = await fetchBRouterCoords(waypoints, type, false, true, altIndex);
           if (fb) {
             const coords = removeDeadEnds(fb, 35);
             best = { name: "północno-wschodni", waypoints, coords, realKm: calcDistanceKm(coords), hits: crowdOverlapCount(coords), score: 0 };
@@ -1260,7 +1395,7 @@
         }
         if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.25) {
           const retryWp = buildDirectionalLoop(start, targetKm * (targetKm / best.realKm), type, best.angle);
-          const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true);
+          const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, altIndex);
           if (retryRaw) {
             const cleaned = removeDeadEnds(retryRaw, 35);
             best.waypoints = retryWp; best.coords = cleaned; best.realKm = calcDistanceKm(cleaned); best.hits = crowdOverlapCount(cleaned);
@@ -1293,7 +1428,7 @@
       };
 
       customRoutes.unshift(routeObj);
-      showAdvisorNote(`<strong>Gotowe:</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.`);
+      showAdvisorNote(`<strong>Gotowe (wariant #${altIndex + 1}):</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.`);
       setStatus("Gotowe — trasa wyświetlona na czerwono");
       await showRouteOnMap(routeObj);
       renderRoutes();
@@ -1373,6 +1508,7 @@
     updateStartUI();
     renderViaMarkers();
     renderCrowds();
+    renderSeasonalClosures();
     renderRoutes();
   </script>
 </body>
