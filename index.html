@@ -286,11 +286,11 @@
     const ACTIVE_ROUTE_COLOR = "#ff1e1e"; // jaskrawo czerwony
 
     const MODE_CONFIG = {
-      hike:   { label: "Pieszo",           speed: 4.2, profile: "hiking-mountain", radiusFactor: 75 },
-      nordic: { label: "Nordic / Spacer",  speed: 3.5, profile: "hiking-mountain", radiusFactor: 78 },
-      run:    { label: "Bieganie / Trail", speed: 9.0, profile: "hiking-mountain", radiusFactor: 85 },
-      bike:   { label: "Rower",            speed: 15,  profile: "trekking",        radiusFactor: 110 },
-      gravel: { label: "Gravel",           speed: 18,  profile: "gravel",          radiusFactor: 115 }
+      hike:   { label: "Pieszo",           speed: 4.2, profile: "hiking-mountain", radiusFactor: 190 },
+      nordic: { label: "Nordic / Spacer",  speed: 3.5, profile: "hiking-mountain", radiusFactor: 195 },
+      run:    { label: "Bieganie / Trail", speed: 9.0, profile: "hiking-mountain", radiusFactor: 210 },
+      bike:   { label: "Rower",            speed: 15,  profile: "trekking",        radiusFactor: 240 },
+      gravel: { label: "Gravel",           speed: 18,  profile: "gravel",          radiusFactor: 250 }
     };
 
     const REGIONS = {
@@ -503,6 +503,31 @@
       return +(d / 1000).toFixed(1);
     }
 
+    // Wykrywa i wycina ślepe dojazdy typu "tam i z powrotem" (nawrotki do punktu pośredniego)
+    function removeDeadEnds(latlngs, maxGapMeters = 150) {
+      if (latlngs.length < 20) return latlngs;
+      const result = [];
+      let i = 0;
+      while (i < latlngs.length) {
+        let jumpTo = -1;
+        const lookAhead = Math.min(latlngs.length - 1, i + 80);
+        for (let j = lookAhead; j > i + 6; j--) {
+          if (map.distance(latlngs[i], latlngs[j]) < maxGapMeters) {
+            jumpTo = j;
+            break;
+          }
+        }
+        if (jumpTo !== -1) {
+          result.push(latlngs[i]);
+          i = jumpTo + 1;
+        } else {
+          result.push(latlngs[i]);
+          i++;
+        }
+      }
+      return result;
+    }
+
     function estimateHours(km, type) {
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       return +(km / cfg.speed).toFixed(1);
@@ -646,7 +671,7 @@
 
       generateBtn.disabled = true;
       generateBtn.textContent = "Analizuję spokojne warianty...";
-      setStatus("Doradca sprawdza 4 kierunki pod kątem ciszy...");
+      setStatus("Doradca sprawdza 4 kierunki pod kątem ciszy i dystansu...");
 
       const candidates = [
         { name: "północno-wschodni", angle: 15 },
@@ -657,12 +682,23 @@
 
       let best = null;
       for (const c of candidates) {
-        const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
-        const coords = await fetchBRouterCoords(waypoints, type);
-        const realKm = calcDistanceKm(coords);
+        let waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
+        let rawCoords = await fetchBRouterCoords(waypoints, type);
+        let coords = removeDeadEnds(rawCoords, 150);
+        let realKm = calcDistanceKm(coords);
+
+        // Jeśli trasa mocno odbiega od celu (> 25% różnicy), przeskaluj promień i przelicz raz jeszcze
+        if (realKm > 0 && Math.abs(realKm - targetKm) / targetKm > 0.25) {
+          const correctedTarget = targetKm * (targetKm / realKm);
+          waypoints = buildDirectionalLoop(start, correctedTarget, type, c.angle);
+          rawCoords = await fetchBRouterCoords(waypoints, type);
+          coords = removeDeadEnds(rawCoords, 150);
+          realKm = calcDistanceKm(coords);
+        }
+
         const hits = crowdOverlapCount(coords);
         const distDiff = Math.abs(realKm - targetKm);
-        const score = hits * 100 + distDiff * 2; // im mniej punktów w tłumie, tym lepszy wynik
+        const score = hits * 100 + distDiff * 4;
 
         if (!best || score < best.score) {
           best = { ...c, waypoints, coords, realKm, hits, score };
@@ -692,7 +728,7 @@
       generateBtn.textContent = "Doradź najcichszą pętlę";
 
       showAdvisorNote(
-        `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}. Trasa jest zaznaczona na mapie jaskrawą czerwienią.`
+        `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}. Ślepe wjazdy zostały przycięte, a trasa jest zaznaczona jaskrawą czerwienią.`
       );
 
       await showRouteOnMap(routeObj);
