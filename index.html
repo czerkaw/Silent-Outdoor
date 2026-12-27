@@ -30,7 +30,7 @@
     header {
       background: var(--primary);
       color: #fff;
-      padding: 12px 20px;
+      padding: 10px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -40,7 +40,24 @@
     }
     .brand h1 { font-size: 18px; letter-spacing: 0.3px; }
     .brand span { font-size: 11px; opacity: 0.85; }
-    .regions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .region-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .region-picker select {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: #fff;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      max-width: 260px;
+    }
     .btn {
       border: 1px solid var(--border);
       background: #fff;
@@ -53,13 +70,6 @@
     }
     .btn:hover { background: #e9f2ed; }
     .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
-    .btn-header {
-      background: rgba(255,255,255,0.12);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.25);
-    }
-    .btn-header:hover { background: rgba(255,255,255,0.25); }
-    .btn-header.active { background: #fff; color: var(--primary); border-color: #fff; }
     .layout { display: flex; flex: 1; overflow: hidden; }
     aside {
       width: 410px;
@@ -263,7 +273,10 @@
       <h1>Silent Outdoor</h1>
       <span>Inteligentny doradca spokojnych tras bez tłumów</span>
     </div>
-    <div class="regions" id="regionButtons"></div>
+    <div class="region-picker">
+      <label for="regionSelect">Region:</label>
+      <select id="regionSelect"></select>
+    </div>
   </header>
 
   <div class="layout">
@@ -320,6 +333,12 @@
 
           <div class="start-hint">
             <label class="checkbox-inline">
+              <input type="checkbox" id="preferOfficialTrails" checked />
+              Priorytet: oficjalne szlaki (góry)
+            </label>
+          </div>
+          <div class="start-hint">
+            <label class="checkbox-inline">
               <input type="checkbox" id="avoidAsphalt" checked />
               Unikaj asfaltu (szutry, dukty, ścieżki)
             </label>
@@ -361,22 +380,26 @@
       gravel: { label: "Gravel",           speed: 18,  profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
     };
 
+    const REGION_GROUPS = [
+      { label: "Wybrane lasy", keys: ["bukowa"] },
+      { label: "Karpaty", keys: ["tatry", "bieszczady", "pieniny", "beskid_zywiecki", "beskid_slaski", "beskid_maly", "beskid_sadecki", "beskid_niski", "beskid_wyspowy", "gorce"] },
+      { label: "Sudety", keys: ["karkonosze", "izerskie", "stolowe", "sowie", "snieznik", "rudawy", "bystrzyckie", "orlickie", "opawskie", "kaczawskie", "walbrzyskie"] },
+      { label: "Góry Świętokrzyskie", keys: ["swietokrzyskie"] }
+    ];
+
     const REGIONS = {
       bukowa: {
         name: "Puszcza Bukowa",
-        center: [53.355, 14.66],
-        zoom: 12,
-        start: [14.668, 53.332],
+        center: [53.355, 14.66], zoom: 12, start: [14.668, 53.332],
         crowds: [
           { lat: 53.368, lng: 14.618, radius: 700, label: "Strefa tłumu: główne parkingi" },
           { lat: 53.346, lng: 14.651, radius: 600, label: "Strefa tłumu: Polana Dobropolska" }
         ]
       },
+      // KARPATY
       tatry: {
         name: "Tatry",
-        center: [49.255, 19.93],
-        zoom: 11,
-        start: [19.839, 49.279],
+        center: [49.255, 19.93], zoom: 11, start: [19.839, 49.279],
         crowds: [
           { lat: 49.201, lng: 20.071, radius: 1400, label: "Strefa tłumu: Morskie Oko" },
           { lat: 49.251, lng: 19.934, radius: 1000, label: "Strefa tłumu: Giewont" }
@@ -384,94 +407,201 @@
       },
       bieszczady: {
         name: "Bieszczady",
-        center: [49.145, 22.58],
-        zoom: 11,
-        start: [22.567, 49.218],
+        center: [49.145, 22.58], zoom: 11, start: [22.567, 49.218],
         crowds: [
           { lat: 49.158, lng: 22.502, radius: 1300, label: "Strefa tłumu: Połonina Wetlińska" },
           { lat: 49.075, lng: 22.726, radius: 1300, label: "Strefa tłumu: Tarnica" }
         ]
       },
+      pieniny: {
+        name: "Pieniny",
+        center: [49.418, 20.415], zoom: 12, start: [20.431, 49.402],
+        crowds: [
+          { lat: 49.414, lng: 20.414, radius: 700, label: "Strefa tłumu: Trzy Korony" },
+          { lat: 49.417, lng: 20.440, radius: 600, label: "Strefa tłumu: Sokolica" }
+        ]
+      },
+      beskid_zywiecki: {
+        name: "Beskid Żywiecki",
+        center: [49.573, 19.53], zoom: 11, start: [19.520, 49.595],
+        crowds: [
+          { lat: 49.573, lng: 19.529, radius: 1000, label: "Strefa tłumu: Babia Góra" },
+          { lat: 49.528, lng: 19.318, radius: 800, label: "Strefa tłumu: Pilsko" }
+        ]
+      },
+      beskid_slaski: {
+        name: "Beskid Śląski",
+        center: [49.68, 19.03], zoom: 11, start: [19.042, 49.660],
+        crowds: [
+          { lat: 49.684, lng: 19.030, radius: 800, label: "Strefa tłumu: Skrzyczne" },
+          { lat: 49.674, lng: 18.817, radius: 700, label: "Strefa tłumu: Czantoria" }
+        ]
+      },
+      beskid_maly: {
+        name: "Beskid Mały",
+        center: [49.79, 19.34], zoom: 12, start: [19.338, 49.772],
+        crowds: [
+          { lat: 49.794, lng: 19.373, radius: 600, label: "Strefa tłumu: Leskowiec" }
+        ]
+      },
+      beskid_sadecki: {
+        name: "Beskid Sądecki",
+        center: [49.45, 20.69], zoom: 11, start: [20.680, 49.430],
+        crowds: [
+          { lat: 49.448, lng: 20.604, radius: 700, label: "Strefa tłumu: Radziejowa" },
+          { lat: 49.419, lng: 20.955, radius: 700, label: "Strefa tłumu: Jaworzyna Krynicka" }
+        ]
+      },
+      beskid_niski: {
+        name: "Beskid Niski",
+        center: [49.52, 21.45], zoom: 10, start: [21.375, 49.535],
+        crowds: []
+      },
+      beskid_wyspowy: {
+        name: "Beskid Wyspowy",
+        center: [49.66, 20.17], zoom: 11, start: [20.235, 49.640],
+        crowds: [
+          { lat: 49.656, lng: 20.273, radius: 600, label: "Strefa tłumu: Mogielica" }
+        ]
+      },
+      gorce: {
+        name: "Gorce",
+        center: [49.55, 20.12], zoom: 12, start: [20.115, 49.525],
+        crowds: [
+          { lat: 49.542, lng: 20.118, radius: 800, label: "Strefa tłumu: Turbacz" }
+        ]
+      },
+      // SUDETY
+      karkonosze: {
+        name: "Karkonosze",
+        center: [50.745, 15.65], zoom: 12, start: [15.640, 50.770],
+        crowds: [
+          { lat: 50.736, lng: 15.740, radius: 1100, label: "Strefa tłumu: Śnieżka" },
+          { lat: 50.779, lng: 15.541, radius: 700, label: "Strefa tłumu: Wodospad Kamieńczyka" }
+        ]
+      },
       izerskie: {
         name: "Góry Izerskie",
-        center: [50.855, 15.32],
-        zoom: 12,
-        start: [15.394, 50.822],
+        center: [50.855, 15.32], zoom: 12, start: [15.394, 50.822],
         crowds: [
           { lat: 50.889, lng: 15.293, radius: 900, label: "Strefa tłumu: Stóg Izerski" }
         ]
+      },
+      stolowe: {
+        name: "Góry Stołowe",
+        center: [50.47, 16.34], zoom: 12, start: [16.345, 50.455],
+        crowds: [
+          { lat: 50.484, lng: 16.341, radius: 800, label: "Strefa tłumu: Szczeliniec Wielki" },
+          { lat: 50.450, lng: 16.286, radius: 700, label: "Strefa tłumu: Błędne Skały" }
+        ]
+      },
+      sowie: {
+        name: "Góry Sowie",
+        center: [50.68, 16.49], zoom: 12, start: [16.515, 50.665],
+        crowds: [
+          { lat: 50.680, lng: 16.489, radius: 700, label: "Strefa tłumu: Wielka Sowa" }
+        ]
+      },
+      snieznik: {
+        name: "Masyw Śnieżnika",
+        center: [50.21, 16.84], zoom: 12, start: [16.810, 50.230],
+        crowds: [
+          { lat: 50.207, lng: 16.847, radius: 800, label: "Strefa tłumu: Śnieżnik" }
+        ]
+      },
+      rudawy: {
+        name: "Rudawy Janowickie",
+        center: [50.84, 15.90], zoom: 12, start: [15.885, 15.85], // skorygowane niżej
+        crowds: [
+          { lat: 50.869, lng: 15.885, radius: 500, label: "Strefa tłumu: Sokolik" }
+        ]
+      },
+      bystrzyckie: {
+        name: "Góry Bystrzyckie",
+        center: [50.28, 16.54], zoom: 12, start: [16.530, 50.295],
+        crowds: []
+      },
+      orlickie: {
+        name: "Góry Orlickie",
+        center: [50.35, 16.38], zoom: 12, start: [16.395, 50.365],
+        crowds: []
+      },
+      opawskie: {
+        name: "Góry Opawskie",
+        center: [50.26, 17.43], zoom: 12, start: [17.420, 50.275],
+        crowds: [
+          { lat: 50.256, lng: 17.428, radius: 600, label: "Strefa tłumu: Biskupia Kopa" }
+        ]
+      },
+      kaczawskie: {
+        name: "Góry Kaczawskie",
+        center: [50.94, 15.86], zoom: 12, start: [15.880, 50.930],
+        crowds: []
+      },
+      walbrzyskie: {
+        name: "Góry Wałbrzyskie",
+        center: [50.73, 16.25], zoom: 12, start: [16.245, 50.720],
+        crowds: [
+          { lat: 50.735, lng: 16.247, radius: 500, label: "Strefa tłumu: Borowa" }
+        ]
+      },
+      // GÓRY ŚWIĘTOKRZYSKIE
+      swietokrzyskie: {
+        name: "Góry Świętokrzyskie",
+        center: [50.89, 20.95], zoom: 11, start: [20.920, 50.895],
+        crowds: [
+          { lat: 50.892, lng: 20.897, radius: 700, label: "Strefa tłumu: Łysica" },
+          { lat: 50.860, lng: 21.050, radius: 700, label: "Strefa tłumu: Święty Krzyż" }
+        ]
       }
     };
+    // Fix rudawy start coords [lng, lat]
+    REGIONS.rudawy.start = [15.885, 50.840];
 
     const ROUTES = [
       {
-        id: "bukowa-1",
-        region: "bukowa",
-        type: "hike",
-        trailName: "szlak zielony / leśny",
-        title: "Cicha pętla przez Kołowskie Parowy",
-        silence: 92,
-        estKm: 8.5,
+        id: "bukowa-1", region: "bukowa", type: "hike", trailName: "szlak zielony / leśny",
+        title: "Cicha pętla przez Kołowskie Parowy", silence: 92, estKm: 8.5,
         desc: "Omija szerokie szutry i parkingi. Dobra na spokojne ~2–2.5h.",
         waypoints: [[14.668, 53.332], [14.685, 53.346], [14.672, 53.359], [14.658, 53.342], [14.668, 53.332]]
       },
       {
-        id: "bukowa-2",
-        region: "bukowa",
-        type: "bike",
-        trailName: "boczne dukty",
-        title: "Gravelowa alternatywa na Binowo",
-        silence: 86,
-        estKm: 16.0,
+        id: "bukowa-2", region: "bukowa", type: "bike", trailName: "boczne dukty",
+        title: "Gravelowa alternatywa na Binowo", silence: 86, estKm: 16.0,
         desc: "Leśne drogi boczne wokół jeziora Binowskiego z dala od głównego ruchu.",
         waypoints: [[14.642, 53.317], [14.669, 53.324], [14.702, 53.339], [14.682, 53.315], [14.642, 53.317]]
       },
       {
-        id: "tatry-1",
-        region: "tatry",
-        type: "hike",
-        trailName: "szlak boczny",
-        title: "Dolina Lejowa i Siwiańskie Turnie",
-        silence: 89,
-        estKm: 11.2,
+        id: "tatry-1", region: "tatry", type: "hike", trailName: "szlak boczny",
+        title: "Dolina Lejowa i Siwiańskie Turnie", silence: 89, estKm: 11.2,
         desc: "Zamiast tłumów w Chochołowskiej — spokojna dolina i puste polany.",
         waypoints: [[19.839, 49.279], [19.845, 49.257], [19.863, 49.254], [19.855, 49.276]]
       },
       {
-        id: "bieszczady-1",
-        region: "bieszczady",
-        type: "hike",
-        trailName: "odcinek mniej uczęszczany",
-        title: "Otryt i opuszczone ścieżki nad Sanem",
-        silence: 95,
-        estKm: 14.5,
+        id: "bieszczady-1", region: "bieszczady", type: "hike", trailName: "odcinek mniej uczęszczany",
+        title: "Otryt i opuszczone ścieżki nad Sanem", silence: 95, estKm: 14.5,
         desc: "Z dala od połonin. Dzikie lasy i cisza.",
         waypoints: [[22.567, 49.218], [22.615, 49.211], [22.642, 49.194]]
       },
       {
-        id: "izerskie-1",
-        region: "izerskie",
-        type: "gravel",
-        trailName: "szutry boczne",
-        title: "Wysoki Grzbiet bocznymi szutrami",
-        silence: 88,
-        estKm: 18.0,
+        id: "izerskie-1", region: "izerskie", type: "gravel", trailName: "szutry boczne",
+        title: "Wysoki Grzbiet bocznymi szutrami", silence: 88, estKm: 18.0,
         desc: "Spokojne szutry izerskie omijające główny ciąg.",
         waypoints: [[15.394, 50.822], [15.349, 50.829], [15.298, 50.846]]
       }
     ];
 
-    let activeRegion = "bukowa";
+    let activeRegion = "tatry";
     let activeType = "all";
     let activeRouteId = null;
     let customStartLngLat = null;
     let awaitingMapClick = false;
     let pickingVia = false;
-    let viaPoints = []; // tablica [lng, lat]
+    let viaPoints = [];
     const routeCache = {};
     const customRoutes = [];
 
-    const map = L.map("map").setView(REGIONS.bukowa.center, REGIONS.bukowa.zoom);
+    const map = L.map("map").setView(REGIONS[activeRegion].center, REGIONS[activeRegion].zoom);
 
     L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
       maxZoom: 17,
@@ -480,7 +610,7 @@
 
     const trailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {
       maxZoom: 18,
-      opacity: 0.65,
+      opacity: 0.72,
       attribution: "&copy; Waymarked Trails"
     }).addTo(map);
 
@@ -490,14 +620,51 @@
     let startMarker = null;
 
     const mapEl = document.getElementById("map");
+    const regionSelect = document.getElementById("regionSelect");
     const startModeSelect = document.getElementById("startMode");
     const startCoordsLabel = document.getElementById("startCoordsLabel");
+    const preferOfficialTrailsEl = document.getElementById("preferOfficialTrails");
     const avoidAsphaltEl = document.getElementById("avoidAsphalt");
     const toggleViaBtn = document.getElementById("toggleViaBtn");
     const clearViaBtn = document.getElementById("clearViaBtn");
     const viaListLabel = document.getElementById("viaListLabel");
     const advisorBox = document.getElementById("advisorBox");
     const generateBtn = document.getElementById("generateBtn");
+
+    function renderRegionSelect() {
+      regionSelect.innerHTML = "";
+      REGION_GROUPS.forEach(group => {
+        const og = document.createElement("optgroup");
+        og.label = group.label;
+        group.keys.forEach(key => {
+          const opt = document.createElement("option");
+          opt.value = key;
+          opt.textContent = REGIONS[key].name;
+          if (key === activeRegion) opt.selected = true;
+          og.appendChild(opt);
+        });
+        regionSelect.appendChild(og);
+      });
+    }
+
+    regionSelect.addEventListener("change", (e) => {
+      activeRegion = e.target.value;
+      const reg = REGIONS[activeRegion];
+      advisorBox.style.display = "none";
+      customStartLngLat = null;
+      viaPoints = [];
+      pickingVia = false;
+      if (startMarker) {
+        map.removeLayer(startMarker);
+        startMarker = null;
+      }
+      renderViaMarkers();
+      updateStartUI();
+      map.flyTo(reg.center, reg.zoom);
+      renderCrowds();
+      renderRoutes();
+      setStatus(`Przeniesiono do: ${reg.name}`);
+    });
 
     function updateStartUI() {
       const mode = startModeSelect.value;
@@ -674,8 +841,15 @@
 
     async function fetchBRouterCoords(waypoints, type, avoidAsphalt = true, allowFallback = false) {
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
+      const preferOfficial = preferOfficialTrailsEl.checked;
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
-      const primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
+
+      let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
+      // W trybach pieszych i przy włączonym priorytecie zawsze wymuszamy profil faworyzujący oficjalne szlaki górskie
+      if (preferOfficial && (type === "hike" || type === "nordic" || type === "run")) {
+        primary = "hiking-mountain";
+      }
+
       const profiles = allowFallback ? [primary, "trekking"] : [primary];
 
       for (const profile of profiles) {
@@ -744,25 +918,6 @@
       return latlngs;
     }
 
-    function renderRegionButtons() {
-      const box = document.getElementById("regionButtons");
-      box.innerHTML = "";
-      Object.entries(REGIONS).forEach(([key, reg]) => {
-        const b = document.createElement("button");
-        b.className = "btn btn-header" + (key === activeRegion ? " active" : "");
-        b.textContent = reg.name;
-        b.onclick = () => {
-          activeRegion = key;
-          advisorBox.style.display = "none";
-          renderRegionButtons();
-          map.flyTo(reg.center, reg.zoom);
-          renderCrowds();
-          renderRoutes();
-        };
-        box.appendChild(b);
-      });
-    }
-
     function renderCrowds() {
       crowdGroup.clearLayers();
       REGIONS[activeRegion].crowds.forEach(c => {
@@ -798,6 +953,7 @@
       const val = Math.max(1, parseFloat(document.getElementById("goalValue").value) || 2);
       const type = activeType === "all" ? "hike" : activeType;
       const avoidAsphalt = avoidAsphaltEl.checked;
+      const preferOfficial = preferOfficialTrailsEl.checked;
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const targetKm = mode === "hours" ? val * cfg.speed : val;
 
@@ -814,7 +970,6 @@
       generateBtn.disabled = true;
       let best = null;
 
-      // TRYB 1: Użytkownik wskazał własne punkty pośrednie (przez...)
       if (viaPoints.length > 0) {
         generateBtn.textContent = "Wyznaczam trasę przez Twoje punkty...";
         setStatus(`Łączę start z ${viaPoints.length} punktami pośrednimi...`);
@@ -827,9 +982,8 @@
           best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits, customVia: true };
         }
       } else {
-        // TRYB 2: Automatyczne równoległe szukanie najcichszego kierunku
         generateBtn.textContent = "Analizuję równolegle 4 kierunki...";
-        setStatus("Szybkie sprawdzanie 4 kierunków...");
+        setStatus("Szybkie sprawdzanie 4 kierunków (priorytet: szlaki)...");
 
         const candidates = [
           { name: "północno-wschodni", angle: 15 },
@@ -893,7 +1047,8 @@
       const crowdNote = best.hits === 0
         ? "całkowicie poza strefami tłumu"
         : `minimalne zbliżenie do strefy tłumu (${best.hits} pkt)`;
-      const surfaceNote = avoidAsphalt ? " · preferowane szutry/dukty (bez asfaltu)" : "";
+      const officialNote = preferOfficial ? " · priorytet oficjalnych szlaków" : "";
+      const surfaceNote = avoidAsphalt ? " · bez asfaltu" : "";
       const viaTitle = best.customVia ? `własna pętla (${viaPoints.length} pkt)` : `spokojna pętla`;
 
       const routeObj = {
@@ -903,7 +1058,7 @@
         trailName: best.customVia ? `przez ${viaPoints.length} punkty` : `wariant ${best.name}`,
         title: `${reg.name}: ${viaTitle} ~${best.realKm} km`,
         silence: silenceScore,
-        desc: `Trasa wyznaczona ${best.customVia ? "przez Twoje punkty pośrednie" : "w kierunku " + best.name} (${crowdNote}${surfaceNote}). Szacowany czas: ~${estimateHours(best.realKm, type)} h (${cfg.label}).`,
+        desc: `Trasa wyznaczona ${best.customVia ? "przez Twoje punkty pośrednie" : "w kierunku " + best.name} (${crowdNote}${officialNote}${surfaceNote}). Szacowany czas: ~${estimateHours(best.realKm, type)} h (${cfg.label}).`,
         waypoints: best.waypoints,
         coords: best.coords,
         isCustom: true
@@ -913,8 +1068,8 @@
 
       showAdvisorNote(
         best.customVia
-          ? `<strong>Gotowe:</strong> trasa poprowadzona przez <strong>${viaPoints.length} wybrane punkty</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${surfaceNote}.`
-          : `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${surfaceNote}.`
+          ? `<strong>Gotowe:</strong> trasa poprowadzona przez <strong>${viaPoints.length} wybrane punkty</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${officialNote}${surfaceNote}.`
+          : `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${officialNote}${surfaceNote}.`
       );
 
       setStatus("Gotowe — trasa wyświetlona na czerwono");
@@ -933,7 +1088,7 @@
       ].filter(r => activeType === "all" || r.type === activeType || r.isCustom);
 
       if (!all.length) {
-        list.innerHTML = `<div class="card"><div class="desc">Brak gotowych tras dla tych filtrów. Kliknij <strong>Doradź najcichszą pętlę</strong>, aby wyznaczyć trasę automatycznie.</div></div>`;
+        list.innerHTML = `<div class="card"><div class="desc">Brak gotowych tras dla tego regionu. Kliknij <strong>Doradź najcichszą pętlę</strong>, aby wyznaczyć trasę automatycznie.</div></div>`;
         return;
       }
 
@@ -1011,9 +1166,9 @@
 
     document.getElementById("minSilence").addEventListener("change", renderRoutes);
 
+    renderRegionSelect();
     updateStartUI();
     renderViaMarkers();
-    renderRegionButtons();
     renderCrowds();
     renderRoutes();
   </script>
