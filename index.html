@@ -1395,7 +1395,7 @@
       if (viaPoints.length > 0) {
         setStatus(`Łączę start z ${viaPoints.length} punktami pośrednimi (${modeLabel}, wariant #${altIndex + 1})...`);
         let waypoints = [start, ...viaPoints, start];
-        let rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true, altIndex);
+        let rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true, 0);
         if (rawCoords) {
           let coords = rawCoords;
           let realKm = calcDistanceKm(coords);
@@ -1410,7 +1410,7 @@
               angles.map(async (angle) => {
                 const extLoop = buildDirectionalLoop(anchor, missingKm, type, angle);
                 const extendedWaypoints = [start, ...viaPoints, ...extLoop.slice(1, -1), start];
-                const extRaw = await fetchBRouterCoords(extendedWaypoints, type, avoidAsphalt, false, altIndex);
+                const extRaw = await fetchBRouterCoords(extendedWaypoints, type, avoidAsphalt, false, 0);
                 if (!extRaw) return null;
                 const extKm = calcDistanceKm(extRaw);
                 const extHits = crowdOverlapCount(extRaw, useQuietMode);
@@ -1434,10 +1434,12 @@
           { name: "południowo-zachodni", angle: 195 + rot },
           { name: "północno-zachodni", angle: 285 + rot }
         ];
+        // Stałe altIdx = 0 zapobiega gigantycznym objazdom BRoutera (np. 42 km zamiast 22 km).
+        // Różne propozycje dostajemy dzięki obrotowi kątów (rot = altIndex * 45).
         const results = await Promise.all(
           candidates.map(async (c) => {
             const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
-            const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false, altIndex);
+            const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false, 0);
             if (!rawCoords) return null;
             const rawKm = calcDistanceKm(rawCoords);
             const coords = removeDeadEnds(rawCoords, 35);
@@ -1446,7 +1448,7 @@
             const hits = crowdOverlapCount(coords, useQuietMode);
             return {
               ...c, waypoints, coords, realKm, hits,
-              score: (useQuietMode ? hits * 100 : 0) + Math.abs(realKm - targetKm) * 4 + deadEndKm * 40
+              score: (useQuietMode ? hits * 100 : 0) + Math.abs(realKm - targetKm) * 5 + deadEndKm * 40
             };
           })
         );
@@ -1454,18 +1456,27 @@
 
         if (!best) {
           const waypoints = buildDirectionalLoop(start, targetKm, type, 15 + rot);
-          const fb = await fetchBRouterCoords(waypoints, type, false, true, altIndex);
+          const fb = await fetchBRouterCoords(waypoints, type, false, true, 0);
           if (fb) {
             const coords = removeDeadEnds(fb, 35);
             best = { name: "północno-wschodni", waypoints, coords, realKm: calcDistanceKm(coords), hits: crowdOverlapCount(coords, useQuietMode), score: 0 };
           }
         }
-        if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.25) {
-          const retryWp = buildDirectionalLoop(start, targetKm * (targetKm / best.realKm), type, best.angle);
-          const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, altIndex);
+
+        // Tolerancja odchyłki 12% — jeśli wyjdzie dalej od celu, bezpieczna korekta
+        if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.12) {
+          const scale = Math.max(0.45, Math.min(1.6, targetKm / best.realKm));
+          const retryWp = buildDirectionalLoop(start, targetKm * scale, type, best.angle);
+          const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, 0);
           if (retryRaw) {
             const cleaned = removeDeadEnds(retryRaw, 35);
-            best.waypoints = retryWp; best.coords = cleaned; best.realKm = calcDistanceKm(cleaned); best.hits = crowdOverlapCount(cleaned, useQuietMode);
+            const retryKm = calcDistanceKm(cleaned);
+            if (Math.abs(retryKm - targetKm) < Math.abs(best.realKm - targetKm)) {
+              best.waypoints = retryWp;
+              best.coords = cleaned;
+              best.realKm = retryKm;
+              best.hits = crowdOverlapCount(cleaned, useQuietMode);
+            }
           }
         }
       }
