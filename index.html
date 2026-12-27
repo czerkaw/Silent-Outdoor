@@ -415,6 +415,9 @@
           <label style="font-size:12px; color:#4b5563; display:flex; align-items:center; gap:4px; cursor:pointer;">
             <input type="checkbox" id="trailsToggle" checked /> Szlaki piesze
           </label>
+          <label style="font-size:12px; color:#4b5563; display:flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="crowdsToggle" /> Pokaż strefy tłumu
+          </label>
         </div>
       </div>
       <div class="list" id="routeList"></div>
@@ -671,8 +674,7 @@
     const routeCache = {};
     const customRoutes = [];
 
-    // Stan do dwukierunkowej synchronizacji mapa <-> wykres profilu
-    let activeEleData = null; // { points: [{lat, lng, ele, distKm}], min, max, totalKm, w, h, pad }
+    let activeEleData = null;
     let hoverMarker = null;
 
     const map = L.map("map").setView(REGIONS[activeRegion].center, REGIONS[activeRegion].zoom);
@@ -714,7 +716,8 @@
       { position: "topright" }
     ).addTo(map);
 
-    const crowdGroup = L.layerGroup().addTo(map);
+    // Domyślnie ukryte — działają w pamięci apki bez zaśmiecania mapy kółkami
+    const crowdGroup = L.layerGroup();
     const viaGroup = L.layerGroup().addTo(map);
     const routeGroup = L.layerGroup().addTo(map);
     let startMarker = null;
@@ -777,12 +780,7 @@
 
       if (!hoverMarker) {
         hoverMarker = L.circleMarker([pt.lat, pt.lng], {
-          radius: 7,
-          color: "#ffffff",
-          weight: 2.5,
-          fillColor: "#1b4332",
-          fillOpacity: 1,
-          interactive: false
+          radius: 7, color: "#ffffff", weight: 2.5, fillColor: "#1b4332", fillOpacity: 1, interactive: false
         }).addTo(map);
       } else {
         hoverMarker.setLatLng([pt.lat, pt.lng]);
@@ -796,10 +794,7 @@
       const dot = document.getElementById("eleCursorDot");
       if (line) line.setAttribute("visibility", "hidden");
       if (dot) dot.setAttribute("visibility", "hidden");
-      if (hoverMarker) {
-        map.removeLayer(hoverMarker);
-        hoverMarker = null;
-      }
+      if (hoverMarker) { map.removeLayer(hoverMarker); hoverMarker = null; }
       eleHover.textContent = "Najedź na wykres lub trasę, aby zsynchronizować";
     }
 
@@ -854,8 +849,7 @@
       const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
       const targetDist = ratio * activeEleData.totalKm;
 
-      let bestIdx = 0;
-      let bestDiff = Infinity;
+      let bestIdx = 0, bestDiff = Infinity;
       for (let i = 0; i < activeEleData.points.length; i++) {
         const d = Math.abs(activeEleData.points[i].distKm - targetDist);
         if (d < bestDiff) { bestDiff = d; bestIdx = i; }
@@ -1027,6 +1021,10 @@
       if (e.target.checked) map.addLayer(trailsLayer); else map.removeLayer(trailsLayer);
     });
 
+    document.getElementById("crowdsToggle").addEventListener("change", (e) => {
+      if (e.target.checked) map.addLayer(crowdGroup); else map.removeLayer(crowdGroup);
+    });
+
     function setStatus(text) { document.getElementById("statusBox").textContent = text; }
     function showAdvisorNote(html) { advisorBox.innerHTML = html; advisorBox.style.display = "block"; }
 
@@ -1072,9 +1070,15 @@
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const preferOfficial = preferOfficialTrailsEl.checked;
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
+
       let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
-      if (preferOfficial && (type === "hike" || type === "nordic" || type === "run")) primary = "hiking-mountain";
-      const profiles = allowFallback ? [primary, "trekking"] : [primary];
+      if (type === "hike" || type === "nordic" || type === "run") {
+        primary = "hiking-mountain"; // najmocniej trzyma się lasu, szlaków i omija asfalt / główne drogi
+      } else if (avoidAsphalt && (type === "bike" || type === "gravel")) {
+        primary = "mtb-light"; // leśne dukty i szutry zamiast głównych szos
+      }
+
+      const profiles = allowFallback ? [primary, preferOfficial ? "hiking-mountain" : "trekking"] : [primary];
 
       for (const profile of profiles) {
         const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${profile}&alternativeidx=0&format=geojson`;
@@ -1125,11 +1129,9 @@
       L.polyline(line2d, { color: "#ffffff", weight: 10, opacity: 0.9, lineCap: "round", lineJoin: "round", smoothFactor: 0, interactive: false }).addTo(routeGroup);
       const poly = L.polyline(line2d, { color: ACTIVE_ROUTE_COLOR, weight: 5.5, opacity: 1, lineCap: "round", lineJoin: "round", smoothFactor: 0 }).addTo(routeGroup);
 
-      // Synchronizacja: najechanie myszką na trasę na mapie -> aktualizacja kursora na profilu
       poly.on("mousemove", (e) => {
         if (!activeEleData || !activeEleData.points.length) return;
-        let bestIdx = 0;
-        let bestDist = Infinity;
+        let bestIdx = 0, bestDist = Infinity;
         for (let i = 0; i < activeEleData.points.length; i++) {
           const p = activeEleData.points[i];
           const d = map.distance(e.latlng, [p.lat, p.lng]);
@@ -1172,7 +1174,6 @@
       const val = Math.max(1, parseFloat(document.getElementById("goalValue").value) || 2);
       const type = activeType === "all" ? "hike" : activeType;
       const avoidAsphalt = avoidAsphaltEl.checked;
-      const preferOfficial = preferOfficialTrailsEl.checked;
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const targetKm = mode === "hours" ? val * cfg.speed : val;
 
@@ -1198,7 +1199,7 @@
           let realKm = calcDistanceKm(coords);
 
           if (realKm > 0 && realKm < targetKm * 0.88) {
-            setStatus(`Trasa ma ${realKm} km — szukam przedłużenia bez ślepych odnóg...`);
+            setStatus(`Trasa ma ${realKm} km — szukam leśnego przedłużenia bez ślepych odnóg...`);
             const missingKm = (targetKm - realKm) * 0.72;
             const anchor = viaPoints[viaPoints.length - 1];
             const angles = [45, 135, 225, 315];
@@ -1227,7 +1228,7 @@
         }
       } else {
         generateBtn.textContent = "Analizuję równolegle 4 kierunki...";
-        setStatus("Szybkie sprawdzanie 4 kierunków (priorytet: szlaki)...");
+        setStatus("Szybkie sprawdzanie 4 kierunków (priorytet: las i szlaki)...");
         const candidates = [
           { name: "północno-wschodni", angle: 15 },
           { name: "południowo-wschodni", angle: 105 },
