@@ -357,7 +357,7 @@
             </label>
             <label>
               Wartość
-              <input type="number" id="goalValue" min="1" max="80" step="0.5" value="2" />
+              <input type="number" id="goalValue" min="1" max="300" step="0.5" value="2" />
             </label>
             <label>
               Min. cisza
@@ -859,6 +859,9 @@
 
     // --- OVERPASS API: Wykrywanie generatorów tłumu (parkingi, schroniska, atrakcje) ---
     async function fetchDynamicCrowdsInView() {
+      // Przy bardzo dużych pętlach (np. 150–300 km, zoom < 11) nie przeciążamy Overpass API
+      if (map.getZoom() < 11) return [];
+
       const b = map.getBounds();
       const key = `${b.getSouth().toFixed(2)}_${b.getWest().toFixed(2)}_${b.getNorth().toFixed(2)}_${b.getEast().toFixed(2)}`;
       if (dynamicCrowdsKey === key && dynamicCrowds.length) return dynamicCrowds;
@@ -1346,7 +1349,8 @@
 
     function buildDirectionalLoop(startLngLat, targetKm, type, angleOffsetDeg) {
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
-      const r = Math.max(0.012, Math.min(0.14, targetKm / cfg.radiusFactor));
+      // Podniesiony limit promienia do 0.85°, aby obsługiwać pętle gravelowe / rowerowe 150–300 km
+      const r = Math.max(0.012, Math.min(0.85, targetKm / cfg.radiusFactor));
       const [lng, lat] = startLngLat;
       const toRad = d => (d * Math.PI) / 180;
       const a1 = toRad(angleOffsetDeg), a2 = toRad(angleOffsetDeg + 55), a3 = toRad(angleOffsetDeg + 110);
@@ -1434,8 +1438,6 @@
           { name: "południowo-zachodni", angle: 195 + rot },
           { name: "północno-zachodni", angle: 285 + rot }
         ];
-        // Stałe altIdx = 0 zapobiega gigantycznym objazdom BRoutera (np. 42 km zamiast 22 km).
-        // Różne propozycje dostajemy dzięki obrotowi kątów (rot = altIndex * 45).
         const results = await Promise.all(
           candidates.map(async (c) => {
             const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
@@ -1463,9 +1465,9 @@
           }
         }
 
-        // Tolerancja odchyłki 12% — jeśli wyjdzie dalej od celu, bezpieczna korekta
+        // Tolerancja odchyłki 12% — zwiększony mnożnik do 2.2 dla dużych pętli rowerowych
         if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.12) {
-          const scale = Math.max(0.45, Math.min(1.6, targetKm / best.realKm));
+          const scale = Math.max(0.45, Math.min(2.2, targetKm / best.realKm));
           const retryWp = buildDirectionalLoop(start, targetKm * scale, type, best.angle);
           const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, 0);
           if (retryRaw) {
