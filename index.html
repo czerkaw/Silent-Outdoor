@@ -724,6 +724,8 @@
     let colorTrailsActive = false;
     let dynamicCrowds = [];
     let dynamicCrowdsKey = "";
+    let scenicTargets = []; // szczyty, wieże i punkty widokowe z Overpass API
+    let scenicTargetsKey = "";
     const routeCache = {};
     const customRoutes = [];
 
@@ -945,6 +947,36 @@
       }
     }
 
+    // --- OVERPASS API: Atrakcyjne cele (szczyty, wieże i punkty widokowe) ---
+    async function fetchScenicTargetsInView() {
+      if (map.getZoom() < 11) return [];
+      const b = map.getBounds();
+      const key = `${b.getSouth().toFixed(2)}_${b.getWest().toFixed(2)}_${b.getNorth().toFixed(2)}_${b.getEast().toFixed(2)}`;
+      if (scenicTargetsKey === key && scenicTargets.length) return scenicTargets;
+
+      const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+      const query = `[out:json][timeout:12];(node["natural"="peak"](${bbox});node["tourism"="viewpoint"](${bbox});node["man_made"="tower"]["tower:type"="observation"](${bbox}););out 150;`;
+      const url = "https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(query);
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        scenicTargets = (data.elements || []).map(el => ({
+          lat: el.lat,
+          lng: el.lon,
+          name: el.tags?.name || (el.tags?.tourism === "viewpoint" ? "Punkt widokowy" : "Szczyt / wieża")
+        })).filter(p => p.lat && p.lng);
+        scenicTargetsKey = key;
+        return scenicTargets;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function findNearbyScenicTarget(lat, lng, maxMeters = 220) {
+      return scenicTargets.find(t => map.distance([lat, lng], [t.lat, t.lng]) <= maxMeters) || null;
+    }
+
     function renderSeasonalClosures() {
       seasonalClosuresGroup.clearLayers();
       SEASONAL_CLOSURES.forEach(item => {
@@ -1133,6 +1165,8 @@
       toggleColorTrailsBtn.textContent = "Kolorowe szlaki: WYŁ";
       dynamicCrowds = [];
       dynamicCrowdsKey = "";
+      scenicTargets = [];
+      scenicTargetsKey = "";
       customStartLngLat = null;
       viaPoints = [];
       pickingVia = false;
@@ -1296,6 +1330,39 @@
       return result;
     }
 
+    // Mądrzejsze usuwanie ślepych odnóg: zostawia wejścia pod szczyt / wieżę / punkt widokowy
+    function removeDumbDeadEnds(latlngs, maxGapMeters = 35) {
+      if (latlngs.length < 30) return latlngs;
+      const result = [];
+      let i = 0;
+      while (i < latlngs.length) {
+        let jumpTo = -1;
+        const lookAhead = Math.min(latlngs.length - 1, i + 250);
+        for (let j = lookAhead; j > i + 12; j--) {
+          if (map.distance([latlngs[i][0], latlngs[i][1]], [latlngs[j][0], latlngs[j][1]]) < maxGapMeters) {
+            jumpTo = j;
+            break;
+          }
+        }
+        if (jumpTo !== -1) {
+          let farthestPt = latlngs[i], maxDist = 0;
+          for (let k = i + 1; k < jumpTo; k++) {
+            const d = map.distance([latlngs[i][0], latlngs[i][1]], [latlngs[k][0], latlngs[k][1]]);
+            if (d > maxDist) { maxDist = d; farthestPt = latlngs[k]; }
+          }
+          const target = findNearbyScenicTarget(farthestPt[0], farthestPt[1], 220);
+          if (target) {
+            for (let k = i; k <= jumpTo; k++) result.push(latlngs[k]);
+            i = jumpTo + 1;
+            continue;
+          }
+        }
+        result.push(latlngs[i]);
+        i = jumpTo !== -1 ? jumpTo + 1 : i + 1;
+      }
+      return result;
+    }
+
     function estimateHours(km, type) {
       const spd = getEffectiveSpeedKmh(type);
       return +(km / spd).toFixed(1);
@@ -1448,6 +1515,9 @@
       if (useQuietMode) {
         await fetchDynamicCrowdsInView();
       }
+      if (type === "hike") {
+        await fetchScenicTargetsInView();
+      }
 
       let best = null;
       const modeLabel = useQuietMode ? "pętla w ciszy (Overpass)" : "zwykła pętla";
@@ -1500,7 +1570,9 @@
             const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false, 0);
             if (!rawCoords) return null;
             const rawKm = calcDistanceKm(rawCoords);
-            const coords = removeDeadEnds(rawCoords, 35);
+            const cleaned = type === "hike" ? removeDumbDeadEnds(rawCoords, 35) : removeDeadEnds(rawCoords, 35);
+            const cleanedKm = calcDistanceKm(cleaned);
+            const coords = cleanedKm >= rawKm * 0.8 ? cleaned : rawCoords;
             const realKm = calcDistanceKm(coords);
             const deadEndKm = Math.max(0, rawKm - realKm);
             const hits = crowdOverlapCount(coords, useQuietMode);
@@ -1516,14 +1588,14 @@
           const waypoints = buildDirectionalLoop(start, targetKm, type, 15 + rot);
           const fb = await fetchBRouterCoords(waypoints, type, false, true, 0);
           if (fb) {
-            const coords = removeDeadEnds(fb, 35);
+            const coords = type === "hike" ? removeDumbDeadEnds(fb, 35) : removeDeadEnds(fb, 35);
             best = { name: "północno-wschodni", waypoints, coords, realKm: calcDistanceKm(coords), hits: crowdOverlapCount(coords, useQuietMode), score: 0 };
           }
         }
 
-        // Wyjątek dla biegania: max odchyłka 3% (do 3 prób korekty). Pozostałe tryby: 12%
+        // Wyjątek dla biegania: max odchyłka 3%, pozostałe tryby: 12% (wszystkie mają do 3 prób korekty)
         const maxTolerance = type === "run" ? 0.03 : 0.12;
-        const maxAttempts = type === "run" ? 3 : 1;
+        const maxAttempts = 3;
 
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           if (!best || best.realKm <= 0) break;
@@ -1534,7 +1606,7 @@
           const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, 0);
           if (!retryRaw) break;
 
-          const cleaned = removeDeadEnds(retryRaw, 35);
+          const cleaned = type === "hike" ? removeDumbDeadEnds(retryRaw, 35) : removeDeadEnds(retryRaw, 35);
           const retryKm = calcDistanceKm(cleaned);
           if (Math.abs(retryKm - targetKm) < Math.abs(best.realKm - targetKm)) {
             best.waypoints = retryWp;
