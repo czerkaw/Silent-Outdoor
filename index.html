@@ -101,6 +101,47 @@
       background: #fff;
       font-size: 13px;
     }
+    .checkbox-inline {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center;
+      gap: 6px !important;
+      font-size: 12px;
+      color: #1b4332;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .via-box {
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .via-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-via {
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .btn-via.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .via-list {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
     .start-hint {
       font-size: 11px;
       color: var(--muted);
@@ -185,7 +226,19 @@
     .btn-primary:hover { background: var(--primary-light); }
     .btn-primary:disabled { opacity: 0.6; cursor: wait; }
     #map { flex: 1; height: 100%; }
-    #map.picking-start { cursor: crosshair; }
+    #map.picking-start, #map.picking-via { cursor: crosshair; }
+    .via-marker-icon {
+      background: #2563eb;
+      color: #fff;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    }
     .map-status {
       position: absolute;
       bottom: 20px;
@@ -256,9 +309,24 @@
               </select>
             </label>
           </div>
+
+          <div class="via-box">
+            <div class="via-actions">
+              <button type="button" class="btn btn-via" id="toggleViaBtn">+ Dodaj punkt trasy</button>
+              <button type="button" class="link-btn" id="clearViaBtn">Wyczyść punkty</button>
+            </div>
+            <div class="via-list" id="viaListLabel">Punkty pośrednie: brak (trasa dobierze się sama)</div>
+          </div>
+
+          <div class="start-hint">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="avoidAsphalt" checked />
+              Unikaj asfaltu (szutry, dukty, ścieżki)
+            </label>
+            <button type="button" class="link-btn" id="resetStartBtn">Resetuj start</button>
+          </div>
           <div class="start-hint">
             <span id="startCoordsLabel">Start: domyślny punkt regionu</span>
-            <button type="button" class="link-btn" id="resetStartBtn">Resetuj start</button>
           </div>
           <button class="btn btn-primary" id="generateBtn">Doradź najcichszą pętlę</button>
           <div class="advisor-box" id="advisorBox"></div>
@@ -283,14 +351,14 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const ACTIVE_ROUTE_COLOR = "#ff1e1e"; // jaskrawo czerwony
+    const ACTIVE_ROUTE_COLOR = "#ff1e1e";
 
     const MODE_CONFIG = {
-      hike:   { label: "Pieszo",           speed: 4.2, profile: "hiking-mountain", radiusFactor: 190 },
-      nordic: { label: "Nordic / Spacer",  speed: 3.5, profile: "hiking-mountain", radiusFactor: 195 },
-      run:    { label: "Bieganie / Trail", speed: 9.0, profile: "hiking-mountain", radiusFactor: 210 },
-      bike:   { label: "Rower",            speed: 15,  profile: "trekking",        radiusFactor: 240 },
-      gravel: { label: "Gravel",           speed: 18,  profile: "gravel",          radiusFactor: 250 }
+      hike:   { label: "Pieszo",           speed: 4.2, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 190 },
+      nordic: { label: "Nordic / Spacer",  speed: 3.5, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 195 },
+      run:    { label: "Bieganie / Trail", speed: 9.0, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 210 },
+      bike:   { label: "Rower",            speed: 15,  profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
+      gravel: { label: "Gravel",           speed: 18,  profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
     };
 
     const REGIONS = {
@@ -398,6 +466,8 @@
     let activeRouteId = null;
     let customStartLngLat = null;
     let awaitingMapClick = false;
+    let pickingVia = false;
+    let viaPoints = []; // tablica [lng, lat]
     const routeCache = {};
     const customRoutes = [];
 
@@ -415,18 +485,27 @@
     }).addTo(map);
 
     const crowdGroup = L.layerGroup().addTo(map);
+    const viaGroup = L.layerGroup().addTo(map);
     const routeGroup = L.layerGroup().addTo(map);
     let startMarker = null;
 
     const mapEl = document.getElementById("map");
     const startModeSelect = document.getElementById("startMode");
     const startCoordsLabel = document.getElementById("startCoordsLabel");
+    const avoidAsphaltEl = document.getElementById("avoidAsphalt");
+    const toggleViaBtn = document.getElementById("toggleViaBtn");
+    const clearViaBtn = document.getElementById("clearViaBtn");
+    const viaListLabel = document.getElementById("viaListLabel");
     const advisorBox = document.getElementById("advisorBox");
     const generateBtn = document.getElementById("generateBtn");
 
     function updateStartUI() {
       const mode = startModeSelect.value;
       mapEl.classList.toggle("picking-start", awaitingMapClick);
+      mapEl.classList.toggle("picking-via", pickingVia);
+      toggleViaBtn.classList.toggle("active", pickingVia);
+      toggleViaBtn.textContent = pickingVia ? "Kliknij mapę (Zakończ)" : "+ Dodaj punkt trasy";
+
       if (customStartLngLat) {
         const [lng, lat] = customStartLngLat;
         startCoordsLabel.textContent = `Start: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
@@ -436,6 +515,30 @@
         startCoordsLabel.textContent = "Kliknij na mapie, aby ustawić start...";
       } else {
         startCoordsLabel.textContent = "Start: domyślny punkt regionu";
+      }
+    }
+
+    function renderViaMarkers() {
+      viaGroup.clearLayers();
+      viaPoints.forEach(([lng, lat], idx) => {
+        const icon = L.divIcon({
+          className: "via-marker-icon",
+          html: String(idx + 1),
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        });
+        L.marker([lat, lng], { icon })
+          .bindPopup(`Punkt pośredni #${idx + 1}`)
+          .addTo(viaGroup);
+      });
+
+      if (!viaPoints.length) {
+        viaListLabel.textContent = "Punkty pośrednie: brak (trasa dobierze się sama)";
+      } else {
+        const desc = viaPoints
+          .map(([lng, lat], i) => `${i + 1}) ${lat.toFixed(3)}, ${lng.toFixed(3)}`)
+          .join(" · ");
+        viaListLabel.textContent = `Wyznaczone (${viaPoints.length}): ${desc}`;
       }
     }
 
@@ -450,8 +553,28 @@
       }).bindPopup("Punkt startowy pętli").addTo(map);
     }
 
+    toggleViaBtn.addEventListener("click", () => {
+      pickingVia = !pickingVia;
+      if (pickingVia) {
+        awaitingMapClick = false;
+        setStatus("Kliknij na mapie, aby dodać kolejne punkty pośrednie (1, 2, 3...)");
+      } else {
+        setStatus("Zakończono dodawanie punktów pośrednich");
+      }
+      updateStartUI();
+    });
+
+    clearViaBtn.addEventListener("click", () => {
+      viaPoints = [];
+      pickingVia = false;
+      renderViaMarkers();
+      updateStartUI();
+      setStatus("Wyczyszczono punkty pośrednie");
+    });
+
     startModeSelect.addEventListener("change", () => {
       if (startModeSelect.value === "click") {
+        pickingVia = false;
         awaitingMapClick = true;
         setStatus("Kliknij na mapie, aby wybrać punkt startowy");
       } else {
@@ -473,6 +596,12 @@
     });
 
     map.on("click", (e) => {
+      if (pickingVia) {
+        viaPoints.push([e.latlng.lng, e.latlng.lat]);
+        renderViaMarkers();
+        setStatus(`Dodano punkt pośredni #${viaPoints.length}`);
+        return;
+      }
       if (!awaitingMapClick && startModeSelect.value !== "click") return;
       customStartLngLat = [e.latlng.lng, e.latlng.lat];
       awaitingMapClick = false;
@@ -503,7 +632,6 @@
       return +(d / 1000).toFixed(1);
     }
 
-    // Wykrywa i wycina ślepe dojazdy typu "tam i z powrotem" (nawrotki do punktu pośredniego)
     function removeDeadEnds(latlngs, maxGapMeters = 150) {
       if (latlngs.length < 20) return latlngs;
       const result = [];
@@ -544,11 +672,11 @@
       return hits;
     }
 
-    async function fetchBRouterCoords(waypoints, type) {
+    async function fetchBRouterCoords(waypoints, type, avoidAsphalt = true, allowFallback = false) {
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
-      // Kolejność profili: najpierw preferowany, potem bezpieczne fallbacki, żeby zawsze trzymało się dróg/ścieżek
-      const profiles = [cfg.profile, "trekking", "shortest"];
+      const primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
+      const profiles = allowFallback ? [primary, "trekking"] : [primary];
 
       for (const profile of profiles) {
         const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${profile}&alternativeidx=0&format=geojson`;
@@ -563,14 +691,13 @@
           console.warn("BRouter error for profile:", profile, err);
         }
       }
-      // Zwracamy null zamiast rysować proste linie przez las!
       return null;
     }
 
     async function fetchBRouterTrack(route) {
       if (routeCache[route.id]) return routeCache[route.id];
       setStatus("Dociąganie trasy do szlaków...");
-      const coords = await fetchBRouterCoords(route.waypoints, route.type);
+      const coords = await fetchBRouterCoords(route.waypoints, route.type, avoidAsphaltEl.checked, true);
       if (!coords) {
         setStatus("BRouter nie odpowiedział — spróbuj ponownie za chwilę.");
         return null;
@@ -597,7 +724,6 @@
       const latlngs = route.coords ? route.coords : await fetchBRouterTrack(route);
       if (!latlngs) return null;
 
-      // Biała obwódka pod spodem, żeby jaskrawa czerwień wyraźnie odcinała się od mapy i innych szlaków
       L.polyline(latlngs, {
         color: "#ffffff",
         weight: 10,
@@ -671,6 +797,7 @@
       const mode = document.getElementById("goalMode").value;
       const val = Math.max(1, parseFloat(document.getElementById("goalValue").value) || 2);
       const type = activeType === "all" ? "hike" : activeType;
+      const avoidAsphalt = avoidAsphaltEl.checked;
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const targetKm = mode === "hours" ? val * cfg.speed : val;
 
@@ -685,43 +812,71 @@
       setStartMarker(start[0], start[1]);
 
       generateBtn.disabled = true;
-      generateBtn.textContent = "Analizuję spokojne warianty...";
-      setStatus("Doradca sprawdza 4 kierunki pod kątem ciszy i dystansu...");
-
-      const candidates = [
-        { name: "północno-wschodni", angle: 15 },
-        { name: "południowo-wschodni", angle: 105 },
-        { name: "południowo-zachodni", angle: 195 },
-        { name: "północno-zachodni", angle: 285 }
-      ];
-
       let best = null;
-      for (const c of candidates) {
-        let waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
-        let rawCoords = await fetchBRouterCoords(waypoints, type);
-        await new Promise(r => setTimeout(r, 250));
-        if (!rawCoords) continue;
 
-        let coords = removeDeadEnds(rawCoords, 150);
-        let realKm = calcDistanceKm(coords);
+      // TRYB 1: Użytkownik wskazał własne punkty pośrednie (przez...)
+      if (viaPoints.length > 0) {
+        generateBtn.textContent = "Wyznaczam trasę przez Twoje punkty...";
+        setStatus(`Łączę start z ${viaPoints.length} punktami pośrednimi...`);
+        const waypoints = [start, ...viaPoints, start];
+        const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true);
+        if (rawCoords) {
+          const coords = removeDeadEnds(rawCoords, 150);
+          const realKm = calcDistanceKm(coords);
+          const hits = crowdOverlapCount(coords);
+          best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits, customVia: true };
+        }
+      } else {
+        // TRYB 2: Automatyczne równoległe szukanie najcichszego kierunku
+        generateBtn.textContent = "Analizuję równolegle 4 kierunki...";
+        setStatus("Szybkie sprawdzanie 4 kierunków...");
 
-        if (realKm > 0 && Math.abs(realKm - targetKm) / targetKm > 0.25) {
-          const correctedTarget = targetKm * (targetKm / realKm);
-          waypoints = buildDirectionalLoop(start, correctedTarget, type, c.angle);
-          const retryCoords = await fetchBRouterCoords(waypoints, type);
-          await new Promise(r => setTimeout(r, 250));
-          if (retryCoords) {
-            coords = removeDeadEnds(retryCoords, 150);
-            realKm = calcDistanceKm(coords);
+        const candidates = [
+          { name: "północno-wschodni", angle: 15 },
+          { name: "południowo-wschodni", angle: 105 },
+          { name: "południowo-zachodni", angle: 195 },
+          { name: "północno-zachodni", angle: 285 }
+        ];
+
+        const results = await Promise.all(
+          candidates.map(async (c) => {
+            const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
+            const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false);
+            if (!rawCoords) return null;
+            const coords = removeDeadEnds(rawCoords, 150);
+            const realKm = calcDistanceKm(coords);
+            const hits = crowdOverlapCount(coords);
+            const distDiff = Math.abs(realKm - targetKm);
+            const score = hits * 100 + distDiff * 4;
+            return { ...c, waypoints, coords, realKm, hits, score };
+          })
+        );
+
+        best = results.filter(Boolean).sort((a, b) => a.score - b.score)[0] || null;
+
+        if (!best) {
+          const waypoints = buildDirectionalLoop(start, targetKm, type, 15);
+          const fallbackCoords = await fetchBRouterCoords(waypoints, type, false, true);
+          if (fallbackCoords) {
+            const coords = removeDeadEnds(fallbackCoords, 150);
+            const realKm = calcDistanceKm(coords);
+            const hits = crowdOverlapCount(coords);
+            best = { name: "północno-wschodni", waypoints, coords, realKm, hits, score: hits * 100 };
           }
         }
 
-        const hits = crowdOverlapCount(coords);
-        const distDiff = Math.abs(realKm - targetKm);
-        const score = hits * 100 + distDiff * 4;
-
-        if (!best || score < best.score) {
-          best = { ...c, waypoints, coords, realKm, hits, score };
+        if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.25) {
+          setStatus("Dopasowuję długość zwycięskiej pętli...");
+          const correctedTarget = targetKm * (targetKm / best.realKm);
+          const retryWaypoints = buildDirectionalLoop(start, correctedTarget, type, best.angle);
+          const retryCoords = await fetchBRouterCoords(retryWaypoints, type, avoidAsphalt, true);
+          if (retryCoords) {
+            const cleaned = removeDeadEnds(retryCoords, 150);
+            best.waypoints = retryWaypoints;
+            best.coords = cleaned;
+            best.realKm = calcDistanceKm(cleaned);
+            best.hits = crowdOverlapCount(cleaned);
+          }
         }
       }
 
@@ -729,7 +884,7 @@
       generateBtn.textContent = "Doradź najcichszą pętlę";
 
       if (!best) {
-        setStatus("BRouter chwilowo nie odpowiedział — spróbuj kliknąć jeszcze raz za kilka sekund.");
+        setStatus("BRouter chwilowo nie odpowiedział — spróbuj ponownie za chwilę.");
         showAdvisorNote("<strong>Brak połączenia z silnikiem tras (BRouter).</strong> Nie narysowałem prostej linii na przełaj — kliknij ponownie za chwilę.");
         return;
       }
@@ -737,16 +892,18 @@
       const silenceScore = best.hits === 0 ? 96 : Math.max(70, 94 - best.hits * 4);
       const crowdNote = best.hits === 0
         ? "całkowicie poza strefami tłumu"
-        : `tylko minimalne zbliżenie do strefy tłumu (${best.hits} pkt)`;
+        : `minimalne zbliżenie do strefy tłumu (${best.hits} pkt)`;
+      const surfaceNote = avoidAsphalt ? " · preferowane szutry/dukty (bez asfaltu)" : "";
+      const viaTitle = best.customVia ? `własna pętla (${viaPoints.length} pkt)` : `spokojna pętla`;
 
       const routeObj = {
         id: "gen-" + Date.now(),
         region: activeRegion,
         type,
-        trailName: `wariant ${best.name}`,
-        title: `${reg.name}: spokojna pętla ~${best.realKm} km`,
+        trailName: best.customVia ? `przez ${viaPoints.length} punkty` : `wariant ${best.name}`,
+        title: `${reg.name}: ${viaTitle} ~${best.realKm} km`,
         silence: silenceScore,
-        desc: `Doradca wybrał kierunek ${best.name} (${crowdNote}). Szacowany czas: ~${estimateHours(best.realKm, type)} h (${cfg.label}).`,
+        desc: `Trasa wyznaczona ${best.customVia ? "przez Twoje punkty pośrednie" : "w kierunku " + best.name} (${crowdNote}${surfaceNote}). Szacowany czas: ~${estimateHours(best.realKm, type)} h (${cfg.label}).`,
         waypoints: best.waypoints,
         coords: best.coords,
         isCustom: true
@@ -755,9 +912,12 @@
       customRoutes.unshift(routeObj);
 
       showAdvisorNote(
-        `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}. Ślepe wjazdy zostały przycięte, a trasa jest zaznaczona jaskrawą czerwienią.`
+        best.customVia
+          ? `<strong>Gotowe:</strong> trasa poprowadzona przez <strong>${viaPoints.length} wybrane punkty</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${surfaceNote}.`
+          : `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${surfaceNote}.`
       );
 
+      setStatus("Gotowe — trasa wyświetlona na czerwono");
       await showRouteOnMap(routeObj);
       renderRoutes();
     });
@@ -852,6 +1012,7 @@
     document.getElementById("minSilence").addEventListener("change", renderRoutes);
 
     updateStartUI();
+    renderViaMarkers();
     renderRegionButtons();
     renderCrowds();
     renderRoutes();
