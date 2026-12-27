@@ -1521,19 +1521,28 @@
           }
         }
 
-        if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.12) {
+        // Wyjątek dla biegania: max odchyłka 3% (do 3 prób korekty). Pozostałe tryby: 12%
+        const maxTolerance = type === "run" ? 0.03 : 0.12;
+        const maxAttempts = type === "run" ? 3 : 1;
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          if (!best || best.realKm <= 0) break;
+          if (Math.abs(best.realKm - targetKm) / targetKm <= maxTolerance) break;
+
           const scale = Math.max(0.45, Math.min(2.2, targetKm / best.realKm));
           const retryWp = buildDirectionalLoop(start, targetKm * scale, type, best.angle);
           const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, 0);
-          if (retryRaw) {
-            const cleaned = removeDeadEnds(retryRaw, 35);
-            const retryKm = calcDistanceKm(cleaned);
-            if (Math.abs(retryKm - targetKm) < Math.abs(best.realKm - targetKm)) {
-              best.waypoints = retryWp;
-              best.coords = cleaned;
-              best.realKm = retryKm;
-              best.hits = crowdOverlapCount(cleaned, useQuietMode);
-            }
+          if (!retryRaw) break;
+
+          const cleaned = removeDeadEnds(retryRaw, 35);
+          const retryKm = calcDistanceKm(cleaned);
+          if (Math.abs(retryKm - targetKm) < Math.abs(best.realKm - targetKm)) {
+            best.waypoints = retryWp;
+            best.coords = cleaned;
+            best.realKm = retryKm;
+            best.hits = crowdOverlapCount(cleaned, useQuietMode);
+          } else {
+            break;
           }
         }
       }
