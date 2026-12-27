@@ -248,6 +248,12 @@
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-primary:hover { background: var(--primary-light); }
     .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .map-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
     #map { flex: 1; height: 100%; }
     #map.picking-start, #map.picking-via { cursor: crosshair; }
     .via-marker-icon {
@@ -262,9 +268,35 @@
       justify-content: center;
       box-shadow: 0 1px 4px rgba(0,0,0,0.35);
     }
+    .elevation-panel {
+      position: absolute;
+      bottom: 16px;
+      left: 12px;
+      z-index: 900;
+      width: 340px;
+      max-width: calc(100% - 140px);
+      background: rgba(255,255,255,0.95);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.14);
+      display: none;
+    }
+    .ele-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 4px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ele-stats { font-weight: 600; color: #374151; }
     .map-status {
       position: absolute;
-      bottom: 20px;
+      bottom: 16px;
       right: 12px;
       z-index: 900;
       background: rgba(255,255,255,0.95);
@@ -276,7 +308,8 @@
     @media (max-width: 768px) {
       .layout { flex-direction: column-reverse; }
       aside { width: 100%; height: 52%; border-right: none; border-top: 1px solid var(--border); }
-      #map { height: 48%; }
+      .map-wrap { height: 48%; }
+      .elevation-panel { width: calc(100% - 24px); max-width: none; bottom: 48px; }
     }
   </style>
 </head>
@@ -340,7 +373,10 @@
           <div class="via-box">
             <div class="via-actions">
               <button type="button" class="btn btn-via" id="toggleViaBtn">+ Dodaj punkt trasy</button>
-              <button type="button" class="link-btn" id="clearViaBtn">Wyczyść punkty</button>
+              <div style="display:flex; gap:10px;">
+                <button type="button" class="link-btn" id="clearViaBtn">Wyczyść punkty</button>
+                <button type="button" class="link-btn" id="clearMapBtn" style="color:#dc2626;">Wyczyść mapę</button>
+              </div>
             </div>
             <div class="via-list" id="viaListLabel">Punkty pośrednie: brak (trasa dobierze się sama)</div>
           </div>
@@ -376,8 +412,15 @@
       <div class="list" id="routeList"></div>
     </aside>
 
-    <div style="position:relative; flex:1; display:flex;">
+    <div class="map-wrap">
       <div id="map"></div>
+      <div class="elevation-panel" id="elePanel">
+        <div class="ele-header">
+          <span>Profil wysokościowy</span>
+          <span class="ele-stats" id="eleStats"></span>
+        </div>
+        <svg id="eleChart" width="100%" height="68" viewBox="0 0 320 68" preserveAspectRatio="none"></svg>
+      </div>
       <div class="map-status" id="statusBox">Gotowe</div>
     </div>
   </div>
@@ -408,10 +451,11 @@
         center: [53.355, 14.66], zoom: 12, start: [14.668, 53.332],
         crowds: [
           { lat: 53.368, lng: 14.618, radius: 700, label: "Strefa tłumu: główne parkingi" },
-          { lat: 53.346, lng: 14.651, radius: 600, label: "Strefa tłumu: Polana Dobropolska" }
+          { lat: 53.346, lng: 14.651, radius: 600, label: "Strefa tłumu: Polana Dobropolska" },
+          { lat: 53.385, lng: 14.640, radius: 1400, label: "Miasto: Podjuchy / Zdroje" },
+          { lat: 53.378, lng: 14.685, radius: 1200, label: "Miasto: Słoneczne / Majowe" }
         ]
       },
-      // KARPATY
       tatry: {
         name: "Tatry",
         center: [49.255, 19.93], zoom: 11, start: [19.839, 49.279],
@@ -455,9 +499,7 @@
       beskid_maly: {
         name: "Beskid Mały",
         center: [49.79, 19.34], zoom: 12, start: [19.338, 49.772],
-        crowds: [
-          { lat: 49.794, lng: 19.373, radius: 600, label: "Strefa tłumu: Leskowiec" }
-        ]
+        crowds: [{ lat: 49.794, lng: 19.373, radius: 600, label: "Strefa tłumu: Leskowiec" }]
       },
       beskid_sadecki: {
         name: "Beskid Sądecki",
@@ -475,18 +517,13 @@
       beskid_wyspowy: {
         name: "Beskid Wyspowy",
         center: [49.66, 20.17], zoom: 11, start: [20.235, 49.640],
-        crowds: [
-          { lat: 49.656, lng: 20.273, radius: 600, label: "Strefa tłumu: Mogielica" }
-        ]
+        crowds: [{ lat: 49.656, lng: 20.273, radius: 600, label: "Strefa tłumu: Mogielica" }]
       },
       gorce: {
         name: "Gorce",
         center: [49.55, 20.12], zoom: 12, start: [20.115, 49.525],
-        crowds: [
-          { lat: 49.542, lng: 20.118, radius: 800, label: "Strefa tłumu: Turbacz" }
-        ]
+        crowds: [{ lat: 49.542, lng: 20.118, radius: 800, label: "Strefa tłumu: Turbacz" }]
       },
-      // SUDETY I PRZEDGÓRZE
       karkonosze: {
         name: "Karkonosze",
         center: [50.745, 15.65], zoom: 12, start: [15.640, 50.770],
@@ -498,9 +535,7 @@
       izerskie: {
         name: "Góry Izerskie",
         center: [50.855, 15.32], zoom: 12, start: [15.394, 50.822],
-        crowds: [
-          { lat: 50.889, lng: 15.293, radius: 900, label: "Strefa tłumu: Stóg Izerski" }
-        ]
+        crowds: [{ lat: 50.889, lng: 15.293, radius: 900, label: "Strefa tłumu: Stóg Izerski" }]
       },
       stolowe: {
         name: "Góry Stołowe",
@@ -513,23 +548,17 @@
       sowie: {
         name: "Góry Sowie",
         center: [50.68, 16.49], zoom: 12, start: [16.515, 50.665],
-        crowds: [
-          { lat: 50.680, lng: 16.489, radius: 700, label: "Strefa tłumu: Wielka Sowa" }
-        ]
+        crowds: [{ lat: 50.680, lng: 16.489, radius: 700, label: "Strefa tłumu: Wielka Sowa" }]
       },
       snieznik: {
         name: "Masyw Śnieżnika",
         center: [50.21, 16.84], zoom: 12, start: [16.810, 50.230],
-        crowds: [
-          { lat: 50.207, lng: 16.847, radius: 800, label: "Strefa tłumu: Śnieżnik" }
-        ]
+        crowds: [{ lat: 50.207, lng: 16.847, radius: 800, label: "Strefa tłumu: Śnieżnik" }]
       },
       rudawy: {
         name: "Rudawy Janowickie",
         center: [50.84, 15.90], zoom: 12, start: [15.885, 50.840],
-        crowds: [
-          { lat: 50.869, lng: 15.885, radius: 500, label: "Strefa tłumu: Sokolik" }
-        ]
+        crowds: [{ lat: 50.869, lng: 15.885, radius: 500, label: "Strefa tłumu: Sokolik" }]
       },
       bystrzyckie: {
         name: "Góry Bystrzyckie",
@@ -544,9 +573,7 @@
       opawskie: {
         name: "Góry Opawskie",
         center: [50.26, 17.43], zoom: 12, start: [17.420, 50.275],
-        crowds: [
-          { lat: 50.256, lng: 17.428, radius: 600, label: "Strefa tłumu: Biskupia Kopa" }
-        ]
+        crowds: [{ lat: 50.256, lng: 17.428, radius: 600, label: "Strefa tłumu: Biskupia Kopa" }]
       },
       kaczawskie: {
         name: "Góry Kaczawskie",
@@ -556,18 +583,13 @@
       walbrzyskie: {
         name: "Góry Wałbrzyskie",
         center: [50.73, 16.25], zoom: 12, start: [16.245, 50.720],
-        crowds: [
-          { lat: 50.735, lng: 16.247, radius: 500, label: "Strefa tłumu: Borowa" }
-        ]
+        crowds: [{ lat: 50.735, lng: 16.247, radius: 500, label: "Strefa tłumu: Borowa" }]
       },
       sleza: {
         name: "Masyw Ślęży",
         center: [50.865, 16.712], zoom: 12, start: [16.722, 50.880],
-        crowds: [
-          { lat: 50.865, lng: 16.711, radius: 650, label: "Strefa tłumu: szczyt Ślęży i schronisko" }
-        ]
+        crowds: [{ lat: 50.865, lng: 16.711, radius: 650, label: "Strefa tłumu: szczyt Ślęży i schronisko" }]
       },
-      // GÓRY ŚWIĘTOKRZYSKIE
       swietokrzyskie: {
         name: "Góry Świętokrzyskie",
         center: [50.89, 20.95], zoom: 11, start: [20.920, 50.895],
@@ -586,18 +608,14 @@
           REGIONS[key] = data;
           customRegionKeys.push(key);
         });
-      } catch (e) {
-        console.warn("Nie udało się wczytać własnych obszarów:", e);
-      }
+      } catch (e) {}
     }
     function saveCustomRegion(key, data) {
       try {
         const saved = JSON.parse(localStorage.getItem(CUSTOM_REGIONS_KEY) || "{}");
         saved[key] = data;
         localStorage.setItem(CUSTOM_REGIONS_KEY, JSON.stringify(saved));
-      } catch (e) {
-        console.warn("Nie udało się zapisać własnego obszaru:", e);
-      }
+      } catch (e) {}
     }
     loadCustomRegions();
 
@@ -634,7 +652,7 @@
       }
     ];
 
-    let activeRegion = "tatry";
+    let activeRegion = "bukowa";
     let activeType = "all";
     let activeRouteId = null;
     let customStartLngLat = null;
@@ -646,57 +664,42 @@
 
     const map = L.map("map").setView(REGIONS[activeRegion].center, REGIONS[activeRegion].zoom);
 
-    // --- WARSTWY PODKŁADOWE (darmowe, bez kluczy API) ---
     const cyclOsm = L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
-      maxZoom: 20,
-      attribution: "&copy; OpenStreetMap &copy; CyclOSM"
+      maxZoom: 20, attribution: "&copy; OpenStreetMap &copy; CyclOSM"
     });
-
     const openTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-      maxZoom: 17,
-      attribution: "&copy; OpenStreetMap &copy; OpenTopoMap"
+      maxZoom: 17, attribution: "&copy; OpenStreetMap &copy; OpenTopoMap"
     });
-
     const osmStandard = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap"
+      maxZoom: 19, attribution: "&copy; OpenStreetMap"
     });
-
     const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 19,
-      attribution: "&copy; Esri"
+      maxZoom: 19, attribution: "&copy; Esri"
     });
 
-    // Domyślny podkład (CyclOSM jest lżejszy i czytelniejszy pod kolorowe szlaki)
     cyclOsm.addTo(map);
 
-    // --- NAKŁADKI (można łączyć z dowolnym podkładem) ---
     const trailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-      opacity: 0.85,
-      attribution: "&copy; Waymarked Trails"
+      maxZoom: 18, opacity: 0.85, attribution: "&copy; Waymarked Trails"
     }).addTo(map);
 
     const cyclingTrailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-      opacity: 0.85,
-      attribution: "&copy; Waymarked Trails"
+      maxZoom: 18, opacity: 0.85, attribution: "&copy; Waymarked Trails"
     });
 
-    // Przełącznik warstw w prawym górnym rogu mapy
-    const baseMaps = {
-      "Turystyczna (CyclOSM)": cyclOsm,
-      "Topograficzna (OpenTopo)": openTopo,
-      "Klasyczna (OSM)": osmStandard,
-      "Satelita (Esri)": satellite
-    };
-
-    const overlayMaps = {
-      "Szlaki piesze (kolory)": trailsLayer,
-      "Szlaki rowerowe": cyclingTrailsLayer
-    };
-
-    L.control.layers(baseMaps, overlayMaps, { position: "topright" }).addTo(map);
+    L.control.layers(
+      {
+        "Turystyczna (CyclOSM)": cyclOsm,
+        "Topograficzna (OpenTopo)": openTopo,
+        "Klasyczna (OSM)": osmStandard,
+        "Satelita (Esri)": satellite
+      },
+      {
+        "Szlaki piesze (kolory)": trailsLayer,
+        "Szlaki rowerowe": cyclingTrailsLayer
+      },
+      { position: "topright" }
+    ).addTo(map);
 
     const crowdGroup = L.layerGroup().addTo(map);
     const viaGroup = L.layerGroup().addTo(map);
@@ -712,9 +715,58 @@
     const avoidAsphaltEl = document.getElementById("avoidAsphalt");
     const toggleViaBtn = document.getElementById("toggleViaBtn");
     const clearViaBtn = document.getElementById("clearViaBtn");
+    const clearMapBtn = document.getElementById("clearMapBtn");
     const viaListLabel = document.getElementById("viaListLabel");
     const advisorBox = document.getElementById("advisorBox");
     const generateBtn = document.getElementById("generateBtn");
+    const elePanel = document.getElementById("elePanel");
+    const eleStats = document.getElementById("eleStats");
+    const eleChart = document.getElementById("eleChart");
+
+    function calcElevationStats(latlngs) {
+      const eles = latlngs.map(p => (p.length >= 3 && typeof p[2] === "number" ? p[2] : null)).filter(v => v !== null);
+      if (eles.length < 2) return null;
+      let ascent = 0, descent = 0;
+      const threshold = 2.0; // mały filtr przeciw szumowi wysokości
+      let last = eles[0];
+      for (let i = 1; i < eles.length; i++) {
+        const diff = eles[i] - last;
+        if (diff >= threshold) { ascent += diff; last = eles[i]; }
+        else if (diff <= -threshold) { descent += Math.abs(diff); last = eles[i]; }
+      }
+      return {
+        ascent: Math.round(ascent),
+        descent: Math.round(descent),
+        min: Math.round(Math.min(...eles)),
+        max: Math.round(Math.max(...eles)),
+        series: eles
+      };
+    }
+
+    function renderElevationProfile(latlngs) {
+      const stats = calcElevationStats(latlngs);
+      if (!stats) {
+        elePanel.style.display = "none";
+        return;
+      }
+      elePanel.style.display = "block";
+      eleStats.textContent = `↗ ${stats.ascent} m · ↘ ${stats.descent} m (${stats.min}–${stats.max} m)`;
+
+      const w = 320, h = 68, pad = 4;
+      const range = Math.max(10, stats.max - stats.min);
+      const pts = stats.series.map((e, i) => {
+        const x = (i / (stats.series.length - 1)) * w;
+        const y = h - pad - ((e - stats.min) / range) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+
+      const linePath = `M ${pts.join(" L ")}`;
+      const areaPath = `${linePath} L ${w},${h} L 0,${h} Z`;
+      eleChart.innerHTML = `
+        <path d="${areaPath}" fill="rgba(255, 30, 30, 0.16)" />
+        <path d="${linePath}" fill="none" stroke="#ff1e1e" stroke-width="2" stroke-linejoin="round" />
+      `;
+    }
 
     function renderRegionSelect() {
       regionSelect.innerHTML = "";
@@ -723,21 +775,18 @@
         og.label = "Moje obszary";
         customRegionKeys.forEach(key => {
           const opt = document.createElement("option");
-          opt.value = key;
-          opt.textContent = REGIONS[key].name;
+          opt.value = key; opt.textContent = REGIONS[key].name;
           if (key === activeRegion) opt.selected = true;
           og.appendChild(opt);
         });
         regionSelect.appendChild(og);
       }
-
       REGION_GROUPS.forEach(group => {
         const og = document.createElement("optgroup");
         og.label = group.label;
         group.keys.forEach(key => {
           const opt = document.createElement("option");
-          opt.value = key;
-          opt.textContent = REGIONS[key].name;
+          opt.value = key; opt.textContent = REGIONS[key].name;
           if (key === activeRegion) opt.selected = true;
           og.appendChild(opt);
         });
@@ -750,15 +799,8 @@
       if (!name || !name.trim()) return;
       const cleanName = name.trim();
       const center = map.getCenter();
-      const zoom = map.getZoom();
       const key = "custom_" + Date.now();
-      const data = {
-        name: cleanName,
-        center: [center.lat, center.lng],
-        zoom: zoom,
-        start: [center.lng, center.lat],
-        crowds: []
-      };
+      const data = { name: cleanName, center: [center.lat, center.lng], zoom: map.getZoom(), start: [center.lng, center.lat], crowds: [] };
       REGIONS[key] = data;
       customRegionKeys.push(key);
       saveCustomRegion(key, data);
@@ -773,13 +815,11 @@
       activeRegion = e.target.value;
       const reg = REGIONS[activeRegion];
       advisorBox.style.display = "none";
+      elePanel.style.display = "none";
       customStartLngLat = null;
       viaPoints = [];
       pickingVia = false;
-      if (startMarker) {
-        map.removeLayer(startMarker);
-        startMarker = null;
-      }
+      if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
       renderViaMarkers();
       updateStartUI();
       map.flyTo(reg.center, reg.zoom);
@@ -810,118 +850,91 @@
     function renderViaMarkers() {
       viaGroup.clearLayers();
       viaPoints.forEach(([lng, lat], idx) => {
-        const icon = L.divIcon({
-          className: "via-marker-icon",
-          html: String(idx + 1),
-          iconSize: [22, 22],
-          iconAnchor: [11, 11]
-        });
-        L.marker([lat, lng], { icon })
-          .bindPopup(`Punkt pośredni #${idx + 1}`)
-          .addTo(viaGroup);
+        const icon = L.divIcon({ className: "via-marker-icon", html: String(idx + 1), iconSize: [22, 22], iconAnchor: [11, 11] });
+        L.marker([lat, lng], { icon }).bindPopup(`Punkt pośredni #${idx + 1}`).addTo(viaGroup);
       });
-
-      if (!viaPoints.length) {
-        viaListLabel.textContent = "Punkty pośrednie: brak (trasa dobierze się sama)";
-      } else {
-        const desc = viaPoints
-          .map(([lng, lat], i) => `${i + 1}) ${lat.toFixed(3)}, ${lng.toFixed(3)}`)
-          .join(" · ");
-        viaListLabel.textContent = `Wyznaczone (${viaPoints.length}): ${desc}`;
-      }
+      viaListLabel.textContent = viaPoints.length
+        ? `Wyznaczone (${viaPoints.length}): ` + viaPoints.map(([lng, lat], i) => `${i + 1}) ${lat.toFixed(3)}, ${lng.toFixed(3)}`).join(" · ")
+        : "Punkty pośrednie: brak (trasa dobierze się sama)";
     }
 
     function setStartMarker(lng, lat) {
       if (startMarker) map.removeLayer(startMarker);
       startMarker = L.circleMarker([lat, lng], {
-        radius: 8,
-        color: "#ffffff",
-        weight: 2.5,
-        fillColor: "#1b4332",
-        fillOpacity: 1
+        radius: 8, color: "#ffffff", weight: 2.5, fillColor: "#1b4332", fillOpacity: 1
       }).bindPopup("Punkt startowy pętli").addTo(map);
     }
 
     toggleViaBtn.addEventListener("click", () => {
       pickingVia = !pickingVia;
-      if (pickingVia) {
-        awaitingMapClick = false;
-        setStatus("Kliknij na mapie, aby dodać kolejne punkty pośrednie (1, 2, 3...)");
-      } else {
-        setStatus("Zakończono dodawanie punktów pośrednich");
-      }
+      if (pickingVia) { awaitingMapClick = false; setStatus("Kliknij na mapie, aby dodać kolejne punkty pośrednie (1, 2, 3...)"); }
+      else setStatus("Zakończono dodawanie punktów pośrednich");
       updateStartUI();
     });
 
     clearViaBtn.addEventListener("click", () => {
-      viaPoints = [];
-      pickingVia = false;
-      renderViaMarkers();
-      updateStartUI();
+      viaPoints = []; pickingVia = false;
+      renderViaMarkers(); updateStartUI();
       setStatus("Wyczyszczono punkty pośrednie");
     });
 
+    clearMapBtn.addEventListener("click", () => {
+      routeGroup.clearLayers();
+      viaGroup.clearLayers();
+      if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+      viaPoints = [];
+      customStartLngLat = null;
+      activeRouteId = null;
+      pickingVia = false;
+      awaitingMapClick = false;
+      advisorBox.style.display = "none";
+      elePanel.style.display = "none";
+      startModeSelect.value = "region";
+      renderViaMarkers();
+      updateStartUI();
+      renderRoutes();
+      setStatus("Wyczyszczono mapę");
+    });
+
     startModeSelect.addEventListener("change", () => {
-      if (startModeSelect.value === "click") {
-        pickingVia = false;
-        awaitingMapClick = true;
-        setStatus("Kliknij na mapie, aby wybrać punkt startowy");
-      } else {
-        awaitingMapClick = false;
-      }
+      if (startModeSelect.value === "click") { pickingVia = false; awaitingMapClick = true; setStatus("Kliknij na mapie, aby wybrać punkt startowy"); }
+      else awaitingMapClick = false;
       updateStartUI();
     });
 
     document.getElementById("resetStartBtn").addEventListener("click", () => {
-      customStartLngLat = null;
-      awaitingMapClick = false;
-      if (startMarker) {
-        map.removeLayer(startMarker);
-        startMarker = null;
-      }
-      startModeSelect.value = "region";
-      updateStartUI();
+      customStartLngLat = null; awaitingMapClick = false;
+      if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+      startModeSelect.value = "region"; updateStartUI();
       setStatus("Zresetowano punkt startowy");
     });
 
     map.on("click", (e) => {
       if (pickingVia) {
         viaPoints.push([e.latlng.lng, e.latlng.lat]);
-        renderViaMarkers();
-        setStatus(`Dodano punkt pośredni #${viaPoints.length}`);
+        renderViaMarkers(); setStatus(`Dodano punkt pośredni #${viaPoints.length}`);
         return;
       }
       if (!awaitingMapClick && startModeSelect.value !== "click") return;
       customStartLngLat = [e.latlng.lng, e.latlng.lat];
       awaitingMapClick = false;
       setStartMarker(e.latlng.lng, e.latlng.lat);
-      updateStartUI();
-      setStatus(`Ustawiono start (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`);
+      updateStartUI(); setStatus(`Ustawiono start (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`);
     });
 
     document.getElementById("trailsToggle").addEventListener("change", (e) => {
-      if (e.target.checked) map.addLayer(trailsLayer);
-      else map.removeLayer(trailsLayer);
+      if (e.target.checked) map.addLayer(trailsLayer); else map.removeLayer(trailsLayer);
     });
 
-    function setStatus(text) {
-      document.getElementById("statusBox").textContent = text;
-    }
-
-    function showAdvisorNote(html) {
-      advisorBox.innerHTML = html;
-      advisorBox.style.display = "block";
-    }
+    function setStatus(text) { document.getElementById("statusBox").textContent = text; }
+    function showAdvisorNote(html) { advisorBox.innerHTML = html; advisorBox.style.display = "block"; }
 
     function calcDistanceKm(latlngs) {
       let d = 0;
-      for (let i = 1; i < latlngs.length; i++) {
-        d += map.distance(latlngs[i - 1], latlngs[i]);
-      }
+      for (let i = 1; i < latlngs.length; i++) d += map.distance([latlngs[i - 1][0], latlngs[i - 1][1]], [latlngs[i][0], latlngs[i][1]]);
       return +(d / 1000).toFixed(1);
     }
 
-    // Mniejszy próg (30m) wycina tylko prawdziwe nawrotki, bez ścinania serpentyn i zakrętów
     function removeDeadEnds(latlngs, maxGapMeters = 30) {
       if (latlngs.length < 30) return latlngs;
       const result = [];
@@ -930,18 +943,12 @@
         let jumpTo = -1;
         const lookAhead = Math.min(latlngs.length - 1, i + 40);
         for (let j = lookAhead; j > i + 10; j--) {
-          if (map.distance(latlngs[i], latlngs[j]) < maxGapMeters) {
-            jumpTo = j;
-            break;
+          if (map.distance([latlngs[i][0], latlngs[i][1]], [latlngs[j][0], latlngs[j][1]]) < maxGapMeters) {
+            jumpTo = j; break;
           }
         }
-        if (jumpTo !== -1) {
-          result.push(latlngs[i]);
-          i = jumpTo + 1;
-        } else {
-          result.push(latlngs[i]);
-          i++;
-        }
+        result.push(latlngs[i]);
+        i = jumpTo !== -1 ? jumpTo + 1 : i + 1;
       }
       return result;
     }
@@ -955,9 +962,7 @@
       const crowds = REGIONS[activeRegion].crowds || [];
       let hits = 0;
       for (const pt of latlngs) {
-        if (crowds.some(c => map.distance(pt, [c.lat, c.lng]) < c.radius)) {
-          hits++;
-        }
+        if (crowds.some(c => map.distance([pt[0], pt[1]], [c.lat, c.lng]) < c.radius)) hits++;
       }
       return hits;
     }
@@ -966,12 +971,8 @@
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const preferOfficial = preferOfficialTrailsEl.checked;
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
-
       let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
-      if (preferOfficial && (type === "hike" || type === "nordic" || type === "run")) {
-        primary = "hiking-mountain";
-      }
-
+      if (preferOfficial && (type === "hike" || type === "nordic" || type === "run")) primary = "hiking-mountain";
       const profiles = allowFallback ? [primary, "trekking"] : [primary];
 
       for (const profile of profiles) {
@@ -980,12 +981,11 @@
           const res = await fetch(url);
           if (!res.ok) continue;
           const geo = await res.json();
-          if (geo && geo.features && geo.features[0] && geo.features[0].geometry.coordinates.length > 2) {
-            return geo.features[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          if (geo?.features?.[0]?.geometry?.coordinates?.length > 2) {
+            // Zachowujemy wysokość n.p.m. (c[2]) dla wykresu profilu i przewyższeń!
+            return geo.features[0].geometry.coordinates.map(c => [c[1], c[0], typeof c[2] === "number" ? c[2] : null]);
           }
-        } catch (err) {
-          console.warn("BRouter error for profile:", profile, err);
-        }
+        } catch (err) {}
       }
       return null;
     }
@@ -994,10 +994,7 @@
       if (routeCache[route.id]) return routeCache[route.id];
       setStatus("Dociąganie trasy do szlaków...");
       const coords = await fetchBRouterCoords(route.waypoints, route.type, avoidAsphaltEl.checked, true);
-      if (!coords) {
-        setStatus("BRouter nie odpowiedział — spróbuj ponownie za chwilę.");
-        return null;
-      }
+      if (!coords) { setStatus("BRouter nie odpowiedział — spróbuj ponownie za chwilę."); return null; }
       routeCache[route.id] = coords;
       setStatus("Gotowe — trasa wyświetlona na czerwono");
       return coords;
@@ -1005,7 +1002,10 @@
 
     function downloadGPX(title, latlngs) {
       if (!latlngs || !latlngs.length) return;
-      const pts = latlngs.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join("\n");
+      const pts = latlngs.map(p => {
+        const ele = typeof p[2] === "number" ? `<ele>${p[2]}</ele>` : "";
+        return `      <trkpt lat="${p[0]}" lon="${p[1]}">${ele}</trkpt>`;
+      }).join("\n");
       const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Silent Outdoor">\n  <trk>\n    <name>${title}</name>\n    <trkseg>\n${pts}\n    </trkseg>\n  </trk>\n</gpx>`;
       const blob = new Blob([gpx], { type: "application/gpx+xml" });
       const a = document.createElement("a");
@@ -1020,40 +1020,19 @@
       const latlngs = route.coords ? route.coords : await fetchBRouterTrack(route);
       if (!latlngs) return null;
 
-      // smoothFactor: 0 — dokładne odwzorowanie każdego zakrętu szlaku
-      L.polyline(latlngs, {
-        color: "#ffffff",
-        weight: 10,
-        opacity: 0.9,
-        lineCap: "round",
-        lineJoin: "round",
-        smoothFactor: 0
-      }).addTo(routeGroup);
-
-      const poly = L.polyline(latlngs, {
-        color: ACTIVE_ROUTE_COLOR,
-        weight: 5.5,
-        opacity: 1,
-        lineCap: "round",
-        lineJoin: "round",
-        smoothFactor: 0
-      }).addTo(routeGroup);
-
+      const line2d = latlngs.map(p => [p[0], p[1]]);
+      L.polyline(line2d, { color: "#ffffff", weight: 10, opacity: 0.9, lineCap: "round", lineJoin: "round", smoothFactor: 0 }).addTo(routeGroup);
+      const poly = L.polyline(line2d, { color: ACTIVE_ROUTE_COLOR, weight: 5.5, opacity: 1, lineCap: "round", lineJoin: "round", smoothFactor: 0 }).addTo(routeGroup);
       map.fitBounds(poly.getBounds(), { padding: [45, 45] });
+      renderElevationProfile(latlngs);
       return latlngs;
     }
 
     function renderCrowds() {
       crowdGroup.clearLayers();
       (REGIONS[activeRegion].crowds || []).forEach(c => {
-        L.circle([c.lat, c.lng], {
-          radius: c.radius,
-          color: "#b91c1c",
-          fillColor: "#ef4444",
-          fillOpacity: 0.14,
-          weight: 2,
-          dashArray: "6 6"
-        }).bindPopup(`<strong>${c.label}</strong>`).addTo(crowdGroup);
+        L.circle([c.lat, c.lng], { radius: c.radius, color: "#b91c1c", fillColor: "#ef4444", fillOpacity: 0.14, weight: 2, dashArray: "6 6" })
+          .bindPopup(`<strong>${c.label}</strong>`).addTo(crowdGroup);
       });
     }
 
@@ -1062,15 +1041,14 @@
       const r = Math.max(0.012, Math.min(0.14, targetKm / cfg.radiusFactor));
       const [lng, lat] = startLngLat;
       const toRad = d => (d * Math.PI) / 180;
-
-      const a1 = toRad(angleOffsetDeg);
-      const a2 = toRad(angleOffsetDeg + 55);
-      const a3 = toRad(angleOffsetDeg + 110);
-
-      const p1 = [lng + r * Math.cos(a1), lat + r * 0.65 * Math.sin(a1)];
-      const p2 = [lng + r * 1.15 * Math.cos(a2), lat + r * 0.78 * Math.sin(a2)];
-      const p3 = [lng + r * 0.8 * Math.cos(a3), lat + r * 0.55 * Math.sin(a3)];
-      return [startLngLat, p1, p2, p3, startLngLat];
+      const a1 = toRad(angleOffsetDeg), a2 = toRad(angleOffsetDeg + 55), a3 = toRad(angleOffsetDeg + 110);
+      return [
+        startLngLat,
+        [lng + r * Math.cos(a1), lat + r * 0.65 * Math.sin(a1)],
+        [lng + r * 1.15 * Math.cos(a2), lat + r * 0.78 * Math.sin(a2)],
+        [lng + r * 0.8 * Math.cos(a3), lat + r * 0.55 * Math.sin(a3)],
+        startLngLat
+      ];
     }
 
     generateBtn.addEventListener("click", async () => {
@@ -1091,11 +1069,10 @@
       else if (customStartLngLat) start = customStartLngLat;
 
       setStartMarker(start[0], start[1]);
-
       generateBtn.disabled = true;
       let best = null;
 
-    if (viaPoints.length > 0) {
+      if (viaPoints.length > 0) {
         generateBtn.textContent = "Wyznaczam trasę przez Twoje punkty...";
         setStatus(`Łączę start z ${viaPoints.length} punktami pośrednimi...`);
         let waypoints = [start, ...viaPoints, start];
@@ -1104,36 +1081,38 @@
           let coords = removeDeadEnds(rawCoords, 30);
           let realKm = calcDistanceKm(coords);
 
-          // Jeśli trasa przez wybrane punkty jest krótsza niż cel (np. 12 km zamiast 25 km),
-          // dokładamy pętlę rozszerzającą przy ostatnim punkcie, żeby dobić do zadanego dystansu
-          if (realKm > 0 && realKm < targetKm * 0.85) {
-            setStatus(`Trasa ma ${realKm} km — wydłużam do ~${targetKm.toFixed(0)} km...`);
-            const missingKm = targetKm - realKm;
+          if (realKm > 0 && realKm < targetKm * 0.88) {
+            setStatus(`Trasa ma ${realKm} km — szukam leśnego przedłużenia do ~${targetKm.toFixed(0)} km...`);
+            const missingKm = (targetKm - realKm) * 0.72;
             const anchor = viaPoints[viaPoints.length - 1];
-            const extLoop = buildDirectionalLoop(anchor, missingKm, type, 45);
-            const extendedWaypoints = [start, ...viaPoints, ...extLoop.slice(1, -1), start];
-            const extRaw = await fetchBRouterCoords(extendedWaypoints, type, avoidAsphalt, true);
-            if (extRaw) {
-              waypoints = extendedWaypoints;
-              coords = removeDeadEnds(extRaw, 30);
-              realKm = calcDistanceKm(coords);
-            }
-          }
+            const angles = [45, 135, 225, 315];
 
-          const hits = crowdOverlapCount(coords);
-          best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits, customVia: true };
+            const extResults = await Promise.all(
+              angles.map(async (angle) => {
+                const extLoop = buildDirectionalLoop(anchor, missingKm, type, angle);
+                const extendedWaypoints = [start, ...viaPoints, ...extLoop.slice(1, -1), start];
+                const extRaw = await fetchBRouterCoords(extendedWaypoints, type, avoidAsphalt, false);
+                if (!extRaw) return null;
+                const extCoords = removeDeadEnds(extRaw, 30);
+                const extKm = calcDistanceKm(extCoords);
+                const extHits = crowdOverlapCount(extCoords);
+                return { waypoints: extendedWaypoints, coords: extCoords, realKm: extKm, hits: extHits, score: extHits * 100 + Math.abs(extKm - targetKm) * 6 };
+              })
+            );
+            const bestExt = extResults.filter(Boolean).sort((a, b) => a.score - b.score)[0];
+            if (bestExt) { waypoints = bestExt.waypoints; coords = bestExt.coords; realKm = bestExt.realKm; }
+          }
+          best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits: crowdOverlapCount(coords), customVia: true };
         }
       } else {
         generateBtn.textContent = "Analizuję równolegle 4 kierunki...";
         setStatus("Szybkie sprawdzanie 4 kierunków (priorytet: szlaki)...");
-
         const candidates = [
           { name: "północno-wschodni", angle: 15 },
           { name: "południowo-wschodni", angle: 105 },
           { name: "południowo-zachodni", angle: 195 },
           { name: "północno-zachodni", angle: 285 }
         ];
-
         const results = await Promise.all(
           candidates.map(async (c) => {
             const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
@@ -1142,36 +1121,25 @@
             const coords = removeDeadEnds(rawCoords, 30);
             const realKm = calcDistanceKm(coords);
             const hits = crowdOverlapCount(coords);
-            const distDiff = Math.abs(realKm - targetKm);
-            const score = hits * 100 + distDiff * 4;
-            return { ...c, waypoints, coords, realKm, hits, score };
+            return { ...c, waypoints, coords, realKm, hits, score: hits * 100 + Math.abs(realKm - targetKm) * 4 };
           })
         );
-
         best = results.filter(Boolean).sort((a, b) => a.score - b.score)[0] || null;
 
         if (!best) {
           const waypoints = buildDirectionalLoop(start, targetKm, type, 15);
-          const fallbackCoords = await fetchBRouterCoords(waypoints, type, false, true);
-          if (fallbackCoords) {
-            const coords = removeDeadEnds(fallbackCoords, 30);
-            const realKm = calcDistanceKm(coords);
-            const hits = crowdOverlapCount(coords);
-            best = { name: "północno-wschodni", waypoints, coords, realKm, hits, score: hits * 100 };
+          const fb = await fetchBRouterCoords(waypoints, type, false, true);
+          if (fb) {
+            const coords = removeDeadEnds(fb, 30);
+            best = { name: "północno-wschodni", waypoints, coords, realKm: calcDistanceKm(coords), hits: crowdOverlapCount(coords), score: 0 };
           }
         }
-
         if (best && best.realKm > 0 && Math.abs(best.realKm - targetKm) / targetKm > 0.25) {
-          setStatus("Dopasowuję długość zwycięskiej pętli...");
-          const correctedTarget = targetKm * (targetKm / best.realKm);
-          const retryWaypoints = buildDirectionalLoop(start, correctedTarget, type, best.angle);
-          const retryCoords = await fetchBRouterCoords(retryWaypoints, type, avoidAsphalt, true);
-          if (retryCoords) {
-            const cleaned = removeDeadEnds(retryCoords, 30);
-            best.waypoints = retryWaypoints;
-            best.coords = cleaned;
-            best.realKm = calcDistanceKm(cleaned);
-            best.hits = crowdOverlapCount(cleaned);
+          const retryWp = buildDirectionalLoop(start, targetKm * (targetKm / best.realKm), type, best.angle);
+          const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true);
+          if (retryRaw) {
+            const cleaned = removeDeadEnds(retryRaw, 30);
+            best.waypoints = retryWp; best.coords = cleaned; best.realKm = calcDistanceKm(cleaned); best.hits = crowdOverlapCount(cleaned);
           }
         }
       }
@@ -1181,39 +1149,27 @@
 
       if (!best) {
         setStatus("BRouter chwilowo nie odpowiedział — spróbuj ponownie za chwilę.");
-        showAdvisorNote("<strong>Brak połączenia z silnikiem tras (BRouter).</strong> Nie narysowałem prostej linii na przełaj — kliknij ponownie za chwilę.");
+        showAdvisorNote("<strong>Brak połączenia z silnikiem tras (BRouter).</strong> Kliknij ponownie za chwilę.");
         return;
       }
 
       const silenceScore = best.hits === 0 ? 96 : Math.max(70, 94 - best.hits * 4);
-      const crowdNote = best.hits === 0
-        ? "całkowicie poza strefami tłumu"
-        : `minimalne zbliżenie do strefy tłumu (${best.hits} pkt)`;
-      const officialNote = preferOfficial ? " · priorytet oficjalnych szlaków" : "";
-      const surfaceNote = avoidAsphalt ? " · bez asfaltu" : "";
+      const ele = calcElevationStats(best.coords);
+      const eleTxt = ele ? ` · ↗ ${ele.ascent} m / ↘ ${ele.descent} m` : "";
+      const crowdNote = best.hits === 0 ? "całkowicie poza strefami tłumu" : `minimalne zbliżenie do strefy tłumu (${best.hits} pkt)`;
       const viaTitle = best.customVia ? `własna pętla (${viaPoints.length} pkt)` : `spokojna pętla`;
 
       const routeObj = {
-        id: "gen-" + Date.now(),
-        region: activeRegion,
-        type,
-        trailName: best.customVia ? `przez ${viaPoints.length} punkty` : `wariant ${best.name}`,
+        id: "gen-" + Date.now(), region: activeRegion, type,
+        trailName: best.customVia ? `przez ${viaPoints.length} pkt` : `wariant ${best.name}`,
         title: `${reg.name}: ${viaTitle} ~${best.realKm} km`,
         silence: silenceScore,
-        desc: `Trasa wyznaczona ${best.customVia ? "przez Twoje punkty pośrednie" : "w kierunku " + best.name} (${crowdNote}${officialNote}${surfaceNote}). Szacowany czas: ~${estimateHours(best.realKm, type)} h (${cfg.label}).`,
-        waypoints: best.waypoints,
-        coords: best.coords,
-        isCustom: true
+        desc: `Trasa (${crowdNote}${eleTxt}). Szacowany czas: ~${estimateHours(best.realKm, type)} h (${cfg.label}).`,
+        waypoints: best.waypoints, coords: best.coords, isCustom: true
       };
 
       customRoutes.unshift(routeObj);
-
-      showAdvisorNote(
-        best.customVia
-          ? `<strong>Gotowe:</strong> trasa poprowadzona przez <strong>${viaPoints.length} wybrane punkty</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${officialNote}${surfaceNote}.`
-          : `<strong>Rekomendacja doradcy:</strong> wybrano wariant <strong>${best.name}</strong> (${best.realKm} km, cisza ${silenceScore}/100) — ${crowdNote}${officialNote}${surfaceNote}.`
-      );
-
+      showAdvisorNote(`<strong>Gotowe:</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.`);
       setStatus("Gotowe — trasa wyświetlona na czerwono");
       await showRouteOnMap(routeObj);
       renderRoutes();
@@ -1223,14 +1179,13 @@
       const list = document.getElementById("routeList");
       list.innerHTML = "";
       const minSilence = parseInt(document.getElementById("minSilence").value, 10) || 0;
-
       const all = [
         ...customRoutes.filter(r => !r.region || r.region === activeRegion),
         ...ROUTES.filter(r => r.region === activeRegion && (r.silence || 0) >= minSilence)
       ].filter(r => activeType === "all" || r.type === activeType || r.isCustom);
 
       if (!all.length) {
-        list.innerHTML = `<div class="card"><div class="desc">Brak gotowych tras dla tego regionu. Kliknij <strong>Doradź najcichszą pętlę</strong>, aby wyznaczyć trasę automatycznie.</div></div>`;
+        list.innerHTML = `<div class="card"><div class="desc">Brak gotowych tras dla tego regionu. Kliknij <strong>Doradź najcichszą pętlę</strong>.</div></div>`;
         return;
       }
 
@@ -1239,6 +1194,8 @@
         card.className = "card" + (r.id === activeRouteId ? " selected" : "");
         const cached = r.coords || routeCache[r.id];
         const km = cached ? calcDistanceKm(cached) : r.estKm;
+        const ele = cached ? calcElevationStats(cached) : null;
+        const eleBadge = ele ? ` · ↗ ${ele.ascent} m` : "";
         const hours = km ? estimateHours(km, r.type) : null;
         const modeLabel = (MODE_CONFIG[r.type] || { label: "Dowolny" }).label;
 
@@ -1247,21 +1204,15 @@
             <h3><span class="trail-dot"></span>${r.title}</h3>
             <span class="badge-silence">${r.silence ? r.silence + "/100" : "GPX"}</span>
           </div>
-          <div class="meta">${modeLabel} · ${r.trailName || "GPX"}${km ? ` · ~${km} km (${hours} h)` : ""}</div>
+          <div class="meta">${modeLabel} · ${r.trailName || "GPX"}${km ? ` · ~${km} km (${hours} h)` : ""}${eleBadge}</div>
           <div class="desc">${r.desc}</div>
           <div class="card-actions">
             <button class="btn btn-primary btn-show">Pokaż na mapie</button>
             <button class="btn btn-gpx">Pobierz GPX</button>
           </div>
         `;
-        card.querySelector(".btn-show").onclick = async () => {
-          await showRouteOnMap(r);
-          renderRoutes();
-        };
-        card.querySelector(".btn-gpx").onclick = async () => {
-          const pts = r.coords ? r.coords : await fetchBRouterTrack(r);
-          downloadGPX(r.title, pts);
-        };
+        card.querySelector(".btn-show").onclick = async () => { await showRouteOnMap(r); renderRoutes(); };
+        card.querySelector(".btn-gpx").onclick = async () => { const pts = r.coords ? r.coords : await fetchBRouterTrack(r); downloadGPX(r.title, pts); };
         list.appendChild(card);
       });
     }
@@ -1269,39 +1220,25 @@
     document.querySelectorAll("[data-type]").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll("[data-type]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeType = btn.dataset.type;
-        renderRoutes();
+        btn.classList.add("active"); activeType = btn.dataset.type; renderRoutes();
       };
     });
 
     document.getElementById("gpxInput").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
+      const file = e.target.files[0]; if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         const xml = new DOMParser().parseFromString(reader.result, "text/xml");
-        const pts = [...xml.querySelectorAll("trkpt")].map(el => [
-          parseFloat(el.getAttribute("lat")),
-          parseFloat(el.getAttribute("lon"))
-        ]);
-        if (!pts.length) {
-          alert("Nie znaleziono punktów <trkpt> w tym pliku GPX.");
-          return;
-        }
+        const pts = [...xml.querySelectorAll("trkpt")].map(el => {
+          const eleEl = el.querySelector("ele");
+          return [parseFloat(el.getAttribute("lat")), parseFloat(el.getAttribute("lon")), eleEl ? parseFloat(eleEl.textContent) : null];
+        });
+        if (!pts.length) { alert("Nie znaleziono punktów <trkpt> w tym pliku GPX."); return; }
         const custom = {
-          id: "gpx-" + Date.now(),
-          region: activeRegion,
-          title: file.name.replace(/\.gpx$/i, ""),
-          isCustom: true,
-          type: "hike",
-          trailName: "własny GPX",
-          desc: `Wgrana trasa o długości ${calcDistanceKm(pts)} km.`,
-          coords: pts
+          id: "gpx-" + Date.now(), region: activeRegion, title: file.name.replace(/\.gpx$/i, ""),
+          isCustom: true, type: "hike", trailName: "własny GPX", desc: `Wgrana trasa o długości ${calcDistanceKm(pts)} km.`, coords: pts
         };
-        customRoutes.unshift(custom);
-        showRouteOnMap(custom);
-        renderRoutes();
+        customRoutes.unshift(custom); showRouteOnMap(custom); renderRoutes();
       };
       reader.readAsText(file);
     });
