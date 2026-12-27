@@ -44,6 +44,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
       font-size: 12px;
       font-weight: 600;
     }
@@ -56,8 +57,20 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      max-width: 260px;
+      max-width: 240px;
     }
+    .btn-header-action {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-header-action:hover { background: rgba(255,255,255,0.28); }
     .btn {
       border: 1px solid var(--border);
       background: #fff;
@@ -276,6 +289,7 @@
     <div class="region-picker">
       <label for="regionSelect">Region:</label>
       <select id="regionSelect"></select>
+      <button type="button" class="btn-header-action" id="addRegionBtn" title="Zapisz aktualny widok mapy jako nowy obszar">+ Dodaj obszar</button>
     </div>
   </header>
 
@@ -371,6 +385,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const ACTIVE_ROUTE_COLOR = "#ff1e1e";
+    const CUSTOM_REGIONS_KEY = "silent_outdoor_custom_regions_v1";
 
     const MODE_CONFIG = {
       hike:   { label: "Pieszo",           speed: 4.2, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 190 },
@@ -383,7 +398,7 @@
     const REGION_GROUPS = [
       { label: "Wybrane lasy", keys: ["bukowa"] },
       { label: "Karpaty", keys: ["tatry", "bieszczady", "pieniny", "beskid_zywiecki", "beskid_slaski", "beskid_maly", "beskid_sadecki", "beskid_niski", "beskid_wyspowy", "gorce"] },
-      { label: "Sudety", keys: ["karkonosze", "izerskie", "stolowe", "sowie", "snieznik", "rudawy", "bystrzyckie", "orlickie", "opawskie", "kaczawskie", "walbrzyskie"] },
+      { label: "Sudety i Przedgórze", keys: ["karkonosze", "izerskie", "stolowe", "sowie", "snieznik", "rudawy", "bystrzyckie", "orlickie", "opawskie", "kaczawskie", "walbrzyskie", "sleza"] },
       { label: "Góry Świętokrzyskie", keys: ["swietokrzyskie"] }
     ];
 
@@ -471,7 +486,7 @@
           { lat: 49.542, lng: 20.118, radius: 800, label: "Strefa tłumu: Turbacz" }
         ]
       },
-      // SUDETY
+      // SUDETY I PRZEDGÓRZE
       karkonosze: {
         name: "Karkonosze",
         center: [50.745, 15.65], zoom: 12, start: [15.640, 50.770],
@@ -511,7 +526,7 @@
       },
       rudawy: {
         name: "Rudawy Janowickie",
-        center: [50.84, 15.90], zoom: 12, start: [15.885, 15.85], // skorygowane niżej
+        center: [50.84, 15.90], zoom: 12, start: [15.885, 50.840],
         crowds: [
           { lat: 50.869, lng: 15.885, radius: 500, label: "Strefa tłumu: Sokolik" }
         ]
@@ -545,6 +560,13 @@
           { lat: 50.735, lng: 16.247, radius: 500, label: "Strefa tłumu: Borowa" }
         ]
       },
+      sleza: {
+        name: "Masyw Ślęży",
+        center: [50.865, 16.712], zoom: 12, start: [16.722, 50.880],
+        crowds: [
+          { lat: 50.865, lng: 16.711, radius: 650, label: "Strefa tłumu: szczyt Ślęży i schronisko" }
+        ]
+      },
       // GÓRY ŚWIĘTOKRZYSKIE
       swietokrzyskie: {
         name: "Góry Świętokrzyskie",
@@ -555,8 +577,29 @@
         ]
       }
     };
-    // Fix rudawy start coords [lng, lat]
-    REGIONS.rudawy.start = [15.885, 50.840];
+
+    const customRegionKeys = [];
+    function loadCustomRegions() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CUSTOM_REGIONS_KEY) || "{}");
+        Object.entries(saved).forEach(([key, data]) => {
+          REGIONS[key] = data;
+          customRegionKeys.push(key);
+        });
+      } catch (e) {
+        console.warn("Nie udało się wczytać własnych obszarów:", e);
+      }
+    }
+    function saveCustomRegion(key, data) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CUSTOM_REGIONS_KEY) || "{}");
+        saved[key] = data;
+        localStorage.setItem(CUSTOM_REGIONS_KEY, JSON.stringify(saved));
+      } catch (e) {
+        console.warn("Nie udało się zapisać własnego obszaru:", e);
+      }
+    }
+    loadCustomRegions();
 
     const ROUTES = [
       {
@@ -621,6 +664,7 @@
 
     const mapEl = document.getElementById("map");
     const regionSelect = document.getElementById("regionSelect");
+    const addRegionBtn = document.getElementById("addRegionBtn");
     const startModeSelect = document.getElementById("startMode");
     const startCoordsLabel = document.getElementById("startCoordsLabel");
     const preferOfficialTrailsEl = document.getElementById("preferOfficialTrails");
@@ -633,6 +677,19 @@
 
     function renderRegionSelect() {
       regionSelect.innerHTML = "";
+      if (customRegionKeys.length > 0) {
+        const og = document.createElement("optgroup");
+        og.label = "Moje obszary";
+        customRegionKeys.forEach(key => {
+          const opt = document.createElement("option");
+          opt.value = key;
+          opt.textContent = REGIONS[key].name;
+          if (key === activeRegion) opt.selected = true;
+          og.appendChild(opt);
+        });
+        regionSelect.appendChild(og);
+      }
+
       REGION_GROUPS.forEach(group => {
         const og = document.createElement("optgroup");
         og.label = group.label;
@@ -646,6 +703,30 @@
         regionSelect.appendChild(og);
       });
     }
+
+    addRegionBtn.addEventListener("click", () => {
+      const name = prompt("Wpisz nazwę nowego obszaru (zapisze się aktualny środek mapy):", "");
+      if (!name || !name.trim()) return;
+      const cleanName = name.trim();
+      const center = map.getCenter();
+      const zoom = map.getZoom();
+      const key = "custom_" + Date.now();
+      const data = {
+        name: cleanName,
+        center: [center.lat, center.lng],
+        zoom: zoom,
+        start: [center.lng, center.lat],
+        crowds: []
+      };
+      REGIONS[key] = data;
+      customRegionKeys.push(key);
+      saveCustomRegion(key, data);
+      activeRegion = key;
+      renderRegionSelect();
+      renderCrowds();
+      renderRoutes();
+      setStatus(`Zapisano nowy obszar: ${cleanName}`);
+    });
 
     regionSelect.addEventListener("change", (e) => {
       activeRegion = e.target.value;
@@ -799,14 +880,15 @@
       return +(d / 1000).toFixed(1);
     }
 
-    function removeDeadEnds(latlngs, maxGapMeters = 150) {
-      if (latlngs.length < 20) return latlngs;
+    // Mniejszy próg (30m) wycina tylko prawdziwe nawrotki, bez ścinania serpentyn i zakrętów
+    function removeDeadEnds(latlngs, maxGapMeters = 30) {
+      if (latlngs.length < 30) return latlngs;
       const result = [];
       let i = 0;
       while (i < latlngs.length) {
         let jumpTo = -1;
-        const lookAhead = Math.min(latlngs.length - 1, i + 80);
-        for (let j = lookAhead; j > i + 6; j--) {
+        const lookAhead = Math.min(latlngs.length - 1, i + 40);
+        for (let j = lookAhead; j > i + 10; j--) {
           if (map.distance(latlngs[i], latlngs[j]) < maxGapMeters) {
             jumpTo = j;
             break;
@@ -829,7 +911,7 @@
     }
 
     function crowdOverlapCount(latlngs) {
-      const crowds = REGIONS[activeRegion].crowds;
+      const crowds = REGIONS[activeRegion].crowds || [];
       let hits = 0;
       for (const pt of latlngs) {
         if (crowds.some(c => map.distance(pt, [c.lat, c.lng]) < c.radius)) {
@@ -845,7 +927,6 @@
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
 
       let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
-      // W trybach pieszych i przy włączonym priorytecie zawsze wymuszamy profil faworyzujący oficjalne szlaki górskie
       if (preferOfficial && (type === "hike" || type === "nordic" || type === "run")) {
         primary = "hiking-mountain";
       }
@@ -898,12 +979,14 @@
       const latlngs = route.coords ? route.coords : await fetchBRouterTrack(route);
       if (!latlngs) return null;
 
+      // smoothFactor: 0 — dokładne odwzorowanie każdego zakrętu szlaku
       L.polyline(latlngs, {
         color: "#ffffff",
         weight: 10,
         opacity: 0.9,
         lineCap: "round",
-        lineJoin: "round"
+        lineJoin: "round",
+        smoothFactor: 0
       }).addTo(routeGroup);
 
       const poly = L.polyline(latlngs, {
@@ -911,7 +994,8 @@
         weight: 5.5,
         opacity: 1,
         lineCap: "round",
-        lineJoin: "round"
+        lineJoin: "round",
+        smoothFactor: 0
       }).addTo(routeGroup);
 
       map.fitBounds(poly.getBounds(), { padding: [45, 45] });
@@ -920,7 +1004,7 @@
 
     function renderCrowds() {
       crowdGroup.clearLayers();
-      REGIONS[activeRegion].crowds.forEach(c => {
+      (REGIONS[activeRegion].crowds || []).forEach(c => {
         L.circle([c.lat, c.lng], {
           radius: c.radius,
           color: "#b91c1c",
@@ -976,7 +1060,7 @@
         const waypoints = [start, ...viaPoints, start];
         const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true);
         if (rawCoords) {
-          const coords = removeDeadEnds(rawCoords, 150);
+          const coords = removeDeadEnds(rawCoords, 30);
           const realKm = calcDistanceKm(coords);
           const hits = crowdOverlapCount(coords);
           best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits, customVia: true };
@@ -997,7 +1081,7 @@
             const waypoints = buildDirectionalLoop(start, targetKm, type, c.angle);
             const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false);
             if (!rawCoords) return null;
-            const coords = removeDeadEnds(rawCoords, 150);
+            const coords = removeDeadEnds(rawCoords, 30);
             const realKm = calcDistanceKm(coords);
             const hits = crowdOverlapCount(coords);
             const distDiff = Math.abs(realKm - targetKm);
@@ -1012,7 +1096,7 @@
           const waypoints = buildDirectionalLoop(start, targetKm, type, 15);
           const fallbackCoords = await fetchBRouterCoords(waypoints, type, false, true);
           if (fallbackCoords) {
-            const coords = removeDeadEnds(fallbackCoords, 150);
+            const coords = removeDeadEnds(fallbackCoords, 30);
             const realKm = calcDistanceKm(coords);
             const hits = crowdOverlapCount(coords);
             best = { name: "północno-wschodni", waypoints, coords, realKm, hits, score: hits * 100 };
@@ -1025,7 +1109,7 @@
           const retryWaypoints = buildDirectionalLoop(start, correctedTarget, type, best.angle);
           const retryCoords = await fetchBRouterCoords(retryWaypoints, type, avoidAsphalt, true);
           if (retryCoords) {
-            const cleaned = removeDeadEnds(retryCoords, 150);
+            const cleaned = removeDeadEnds(retryCoords, 30);
             best.waypoints = retryWaypoints;
             best.coords = cleaned;
             best.realKm = calcDistanceKm(cleaned);
