@@ -362,6 +362,7 @@
             <label>
               <span id="paceLabel">Prędkość (km/h)</span>
               <input type="number" id="paceInput" min="1" max="50" step="0.1" value="4.2" />
+              <select id="paceSelect" style="display:none;"></select>
             </label>
             <label>
               Min. cisza
@@ -782,6 +783,7 @@
     const startCoordsLabel = document.getElementById("startCoordsLabel");
     const paceLabel = document.getElementById("paceLabel");
     const paceInput = document.getElementById("paceInput");
+    const paceSelect = document.getElementById("paceSelect");
     const preferOfficialTrailsEl = document.getElementById("preferOfficialTrails");
     const avoidAsphaltEl = document.getElementById("avoidAsphalt");
     const toggleViaBtn = document.getElementById("toggleViaBtn");
@@ -799,21 +801,45 @@
     const eleHover = document.getElementById("eleHover");
     const eleChart = document.getElementById("eleChart");
 
+    // Generuje listę temp biegowych od 3:30 do 12:00 co 5 sekund (np. 6:00, 6:05, 6:10...)
+    function buildRunPaceOptions() {
+      paceSelect.innerHTML = "";
+      for (let totalSec = 210; totalSec <= 720; totalSec += 5) {
+        const min = Math.floor(totalSec / 60);
+        const sec = totalSec % 60;
+        const label = `${min}:${String(sec).padStart(2, "0")}`;
+        const opt = document.createElement("option");
+        opt.value = totalSec;
+        opt.textContent = label;
+        if (totalSec === 360) opt.selected = true; // domyślnie 6:00
+        paceSelect.appendChild(opt);
+      }
+    }
+    buildRunPaceOptions();
+
     function updatePaceUI(type) {
       const key = type === "all" ? "hike" : type;
       const cfg = DEFAULT_PACE[key] || DEFAULT_PACE.hike;
       paceLabel.textContent = cfg.label;
-      paceInput.value = cfg.value;
+
+      if (key === "run") {
+        paceInput.style.display = "none";
+        paceSelect.style.display = "block";
+      } else {
+        paceSelect.style.display = "none";
+        paceInput.style.display = "block";
+        paceInput.value = cfg.value;
+      }
     }
 
     function getEffectiveSpeedKmh(type) {
       const key = type === "all" ? "hike" : type;
+      if (key === "run") {
+        const secPerKm = parseFloat(paceSelect.value) || 360;
+        return 3600 / secPerKm;
+      }
       const raw = parseFloat(paceInput.value);
       if (!raw || raw <= 0) return (MODE_CONFIG[key] || MODE_CONFIG.hike).speed;
-      if (key === "run") {
-        // min/km -> km/h (np. 6 min/km = 10 km/h)
-        return 60 / raw;
-      }
       return raw;
     }
 
@@ -891,7 +917,6 @@
 
     // --- OVERPASS API: Wykrywanie generatorów tłumu (parkingi, schroniska, atrakcje) ---
     async function fetchDynamicCrowdsInView() {
-      // Przy bardzo dużych pętlach (np. 150–300 km, zoom < 11) nie przeciążamy Overpass API
       if (map.getZoom() < 11) return [];
 
       const b = map.getBounds();
