@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silent Outdoor — Anty-tłum</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f4f6f3;
+      --panel: #ffffff;
+      --primary: #1b4332;
+      --primary-light: #2d6a4f;
+      --accent: #d97706;
+      --danger: #dc2626;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      z-index: 1000;
+    }
+    .brand { display: flex; flex-direction: column; }
+    .brand h1 { font-size: 18px; letter-spacing: 0.3px; }
+    .brand span { font-size: 11px; opacity: 0.85; }
+    .regions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn:hover { background: #e9f2ed; }
+    .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .btn-header {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+    .btn-header:hover { background: rgba(255,255,255,0.25); }
+    .btn-header.active { background: #fff; color: var(--primary); border-color: #fff; }
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    aside {
+      width: 370px;
+      max-width: 100%;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .controls {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .filter-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .gpx-label {
+      display: inline-block;
+      background: #e9f2ed;
+      color: var(--primary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .gpx-label:hover { background: #d5e7dd; }
+    #gpxInput { display: none; }
+    .list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+      transition: 0.15s;
+    }
+    .card:hover { border-color: var(--primary-light); box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .card-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; margin-bottom: 6px; }
+    .card h3 { font-size: 15px; color: var(--primary); }
+    .badge-silence {
+      background: #d8f3dc;
+      color: #1b4332;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .desc { font-size: 13px; line-height: 1.4; margin-bottom: 10px; color: #374151; }
+    .card-actions { display: flex; gap: 6px; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-light); }
+    #map { flex: 1; height: 100%; }
+    .map-status {
+      position: absolute;
+      bottom: 20px;
+      right: 12px;
+      z-index: 900;
+      background: rgba(255,255,255,0.92);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    @media (max-width: 768px) {
+      .layout { flex-direction: column-reverse; }
+      aside { width: 100%; height: 46%; border-right: none; border-top: 1px solid var(--border); }
+      #map { height: 54%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Silent Outdoor</h1>
+      <span>Wybierz region i omiń tłumy — prawdziwe szlaki</span>
+    </div>
+    <div class="regions" id="regionButtons"></div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="controls">
+        <div class="filter-row">
+          <button class="btn active" data-type="all">Wszystkie</button>
+          <button class="btn" data-type="hike">Pieszo</button>
+          <button class="btn" data-type="bike">Rower</button>
+        </div>
+        <div class="filter-row">
+          <label class="gpx-label" for="gpxInput">+ Wgraj swój GPX</label>
+          <input type="file" id="gpxInput" accept=".gpx" />
+          <label style="font-size:12px; color:#4b5563; display:flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="trailsToggle" checked /> Szlaki turystyczne
+          </label>
+        </div>
+      </div>
+      <div class="list" id="routeList"></div>
+    </aside>
+    <div style="position:relative; flex:1; display:flex;">
+      <div id="map"></div>
+      <div class="map-status" id="statusBox">Ładowanie mapy...</div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Konfiguracja regionów i stref tłumu
+    const REGIONS = {
+      bukowa: {
+        name: "Puszcza Bukowa",
+        center: [53.355, 14.66],
+        zoom: 12,
+        crowds: [
+          { lat: 53.368, lng: 14.618, radius: 700, label: "Strefa tłumu: okolice ul. Chłopskiej / główne parkingi" },
+          { lat: 53.346, lng: 14.651, radius: 600, label: "Strefa tłumu: Polana Dobropolska (weekendy)" }
+        ]
+      },
+      tatry: {
+        name: "Tatry",
+        center: [49.255, 19.93],
+        zoom: 11,
+        crowds: [
+          { lat: 49.201, lng: 20.071, radius: 1400, label: "Strefa tłumu: Morskie Oko / Palenica" },
+          { lat: 49.251, lng: 19.934, radius: 1000, label: "Strefa tłumu: Giewont / Dolina Strążyska" }
+        ]
+      },
+      bieszczady: {
+        name: "Bieszczady",
+        center: [49.145, 22.58],
+        zoom: 11,
+        crowds: [
+          { lat: 49.158, lng: 22.502, radius: 1300, label: "Strefa tłumu: Połonina Wetlińska" },
+          { lat: 49.075, lng: 22.726, radius: 1300, label: "Strefa tłumu: Tarnica / Wołosate" }
+        ]
+      },
+      izerskie: {
+        name: "Góry Izerskie",
+        center: [50.855, 15.32],
+        zoom: 12,
+        crowds: [
+          { lat: 50.889, lng: 15.293, radius: 900, label: "Strefa tłumu: Stóg Izerski" },
+          { lat: 50.853, lng: 15.349, radius: 800, label: "Strefa tłumu: Chatka Górzystów (szczyt dnia)" }
+        ]
+      }
+    };
+
+    // Przykładowe trasy z punktami pośrednimi [lng, lat] dla BRouter
+    const ROUTES = [
+      {
+        id: "bukowa-1",
+        region: "bukowa",
+        type: "hike",
+        title: "Cicha pętla przez Kołowskie Parowy",
+        silence: 92,
+        difficulty: "Łatwa",
+        desc: "Omija szerokie szutry i parkingi w Klęskowie. Wąskie ścieżki w bukowym lesie.",
+        waypoints: [[14.668, 53.332], [14.685, 53.346], [14.672, 53.359], [14.658, 53.342], [14.668, 53.332]]
+      },
+      {
+        id: "bukowa-2",
+        region: "bukowa",
+        type: "bike",
+        title: "Gravelowa alternatywa na Binowo",
+        silence: 86,
+        difficulty: "Średnia",
+        desc: "Leśne drogi boczne wokół jeziora Binowskiego z dala od głównego ruchu.",
+        waypoints: [[14.642, 53.317], [14.669, 53.324], [14.702, 53.339], [14.682, 53.315], [14.642, 53.317]]
+      },
+      {
+        id: "tatry-1",
+        region: "tatry",
+        type: "hike",
+        title: "Dolina Lejowa i Siwiańskie Turnie",
+        silence: 89,
+        difficulty: "Średnia",
+        desc: "Zamiast tłumów w Chochołowskiej — spokojna dolina i puste polany.",
+        waypoints: [[19.839, 49.279], [19.845, 49.257], [19.863, 49.254], [19.855, 49.276]]
+      },
+      {
+        id: "bieszczady-1",
+        region: "bieszczady",
+        type: "hike",
+        title: "Otryt i opuszczone ścieżki nad Sanem",
+        silence: 95,
+        difficulty: "Średnia",
+        desc: "Z dala od połonin. Dzikie lasy, cisza i widoki bez kolejki do zdjęć.",
+        waypoints: [[22.567, 49.218], [22.615, 49.211], [22.642, 49.194]]
+      },
+      {
+        id: "izerskie-1",
+        region: "izerskie",
+        type: "bike",
+        title: "Wysoki Grzbiet bocznymi szutrami",
+        silence: 88,
+        difficulty: "Średnia",
+        desc: "Spokojne szutry izerskie omijające główny ciąg do Chatki Górzystów.",
+        waypoints: [[15.394, 50.822], [15.349, 50.829], [15.298, 50.846]]
+      }
+    ];
+
+    let activeRegion = "bukowa";
+    let activeType = "all";
+    const routeCache = {};
+    const customRoutes = [];
+
+    // Inicjalizacja mapy
+    const map = L.map("map").setView(REGIONS.bukowa.center, REGIONS.bukowa.zoom);
+
+    const openTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+      maxZoom: 17,
+      attribution: "&copy; OpenStreetMap &copy; OpenTopoMap"
+    }).addTo(map);
+
+    const trailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      opacity: 0.75,
+      attribution: "&copy; Waymarked Trails"
+    }).addTo(map);
+
+    const crowdGroup = L.layerGroup().addTo(map);
+    const routeGroup = L.layerGroup().addTo(map);
+
+    document.getElementById("trailsToggle").addEventListener("change", (e) => {
+      if (e.target.checked) map.addLayer(trailsLayer);
+      else map.removeLayer(trailsLayer);
+    });
+
+    function setStatus(text) {
+      document.getElementById("statusBox").textContent = text;
+    }
+
+    function calcDistanceKm(latlngs) {
+      let d = 0;
+      for (let i = 1; i < latlngs.length; i++) {
+        d += map.distance(latlngs[i - 1], latlngs[i]);
+      }
+      return (d / 1000).toFixed(1);
+    }
+
+    async function fetchBRouterTrack(route) {
+      if (routeCache[route.id]) return routeCache[route.id];
+      const profile = route.type === "bike" ? "trekking" : "hiking-mountain";
+      const lonlats = route.waypoints.map(p => `${p[0]},${p[1]}`).join("|");
+      const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${profile}&alternativeidx=0&format=geojson`;
+      try {
+        setStatus("Dociąganie trasy do szlaków (BRouter)...");
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("BRouter HTTP " + res.status);
+        const geo = await res.json();
+        const coords = geo.features[0].geometry.coordinates.map(c => [c[1], c[0]]);
+        routeCache[route.id] = coords;
+        setStatus("Gotowe — trasa przyklejona do szlaków");
+        return coords;
+      } catch (err) {
+        setStatus("Tryb awaryjny (brak odpowiedzi z BRouter)");
+        return route.waypoints.map(p => [p[1], p[0]]);
+      }
+    }
+
+    function downloadGPX(title, latlngs) {
+      const pts = latlngs.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join("\n");
+      const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Silent Outdoor">\n  <trk>\n    <name>${title}</name>\n    <trkseg>\n${pts}\n    </trkseg>\n  </trk>\n</gpx>`;
+      const blob = new Blob([gpx], { type: "application/gpx+xml" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = title.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".gpx";
+      a.click();
+    }
+
+    async function showRouteOnMap(route, color = null) {
+      routeGroup.clearLayers();
+      const latlngs = route.coords ? route.coords : await fetchBRouterTrack(route);
+      const lineColor = color || (route.type === "bike" ? "#d97706" : "#1b4332");
+      const poly = L.polyline(latlngs, { color: lineColor, weight: 5, opacity: 0.9 }).addTo(routeGroup);
+      map.fitBounds(poly.getBounds(), { padding: [40, 40] });
+      return latlngs;
+    }
+
+    function renderRegionButtons() {
+      const box = document.getElementById("regionButtons");
+      box.innerHTML = "";
+      Object.entries(REGIONS).forEach(([key, reg]) => {
+        const b = document.createElement("button");
+        b.className = "btn btn-header" + (key === activeRegion ? " active" : "");
+        b.textContent = reg.name;
+        b.onclick = () => {
+          activeRegion = key;
+          renderRegionButtons();
+          map.flyTo(reg.center, reg.zoom);
+          renderCrowds();
+          renderRoutes();
+        };
+        box.appendChild(b);
+      });
+    }
+
+    function renderCrowds() {
+      crowdGroup.clearLayers();
+      REGIONS[activeRegion].crowds.forEach(c => {
+        L.circle([c.lat, c.lng], {
+          radius: c.radius,
+          color: "#dc2626",
+          fillColor: "#dc2626",
+          fillOpacity: 0.16,
+          weight: 2,
+          dashArray: "6 6"
+        }).bindPopup(`<strong>${c.label}</strong>`).addTo(crowdGroup);
+      });
+    }
+
+    async function renderRoutes() {
+      const list = document.getElementById("routeList");
+      list.innerHTML = "";
+      const all = [
+        ...customRoutes,
+        ...ROUTES.filter(r => r.region === activeRegion)
+      ].filter(r => activeType === "all" || r.type === activeType || r.isCustom);
+
+      for (const r of all) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const typeLabel = r.isCustom ? "Własny GPX" : (r.type === "bike" ? "Rower" : "Pieszo");
+        const distText = r.coords ? `${calcDistanceKm(r.coords)} km` : (routeCache[r.id] ? `${calcDistanceKm(routeCache[r.id])} km` : "BRouter km");
+        card.innerHTML = `
+          <div class="card-top">
+            <h3>${r.title}</h3>
+            <span class="badge-silence">${r.isCustom ? "GPX" : r.silence + "/100 Ciszy"}</span>
+          </div>
+          <div class="meta">${typeLabel} · ${r.difficulty || "Dowolna"} · <span class="dist">${distText}</span></div>
+          <div class="desc">${r.desc}</div>
+          <div class="card-actions">
+            <button class="btn btn-primary btn-show">Pokaż na mapie</button>
+            <button class="btn btn-gpx">Pobierz GPX</button>
+          </div>
+        `;
+        card.querySelector(".btn-show").onclick = async () => {
+          const pts = await showRouteOnMap(r, r.isCustom ? "#7c3aed" : null);
+          card.querySelector(".dist").textContent = calcDistanceKm(pts) + " km";
+        };
+        card.querySelector(".btn-gpx").onclick = async () => {
+          const pts = r.coords ? r.coords : await fetchBRouterTrack(r);
+          downloadGPX(r.title, pts);
+        };
+        list.appendChild(card);
+      }
+    }
+
+    // Filtry typu
+    document.querySelectorAll("[data-type]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-type]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeType = btn.dataset.type;
+        renderRoutes();
+      };
+    });
+
+    // Import własnego GPX
+    document.getElementById("gpxInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const xml = new DOMParser().parseFromString(reader.result, "text/xml");
+        const pts = [...xml.querySelectorAll("trkpt")].map(el => [
+          parseFloat(el.getAttribute("lat")),
+          parseFloat(el.getAttribute("lon"))
+        ]);
+        if (!pts.length) {
+          alert("Nie znaleziono punktów <trkpt> w tym pliku GPX.");
+          return;
+        }
+        const custom = {
+          id: "gpx-" + Date.now(),
+          title: file.name.replace(/\.gpx$/i, ""),
+          isCustom: true,
+          type: "all",
+          desc: "Twoja wgrana trasa z pliku GPX.",
+          coords: pts
+        };
+        customRoutes.unshift(custom);
+        renderRoutes();
+        showRouteOnMap(custom, "#7c3aed");
+        setStatus("Wgrano własny plik GPX");
+      };
+      reader.readAsText(file);
+    });
+
+    renderRegionButtons();
+    renderCrowds();
+    renderRoutes();
+    setStatus("Gotowe — kliknij trasę, aby dociągnąć ją do szlaków");
+  </script>
+</body>
+</html>
