@@ -460,13 +460,14 @@
   <script>
     const ACTIVE_ROUTE_COLOR = "#ff1e1e";
     const CUSTOM_REGIONS_KEY = "silent_outdoor_custom_regions_v1";
+    const MAX_ALTERNATIVES = 10;
 
     const MODE_CONFIG = {
-      hike:   { label: "Pieszo",           speed: 4.2, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 190 },
-      nordic: { label: "Nordic / Spacer",  speed: 3.5, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 195 },
+      hike:   { label: "Pieszo",           speed: 4.2,  profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 190 },
+      nordic: { label: "Nordic / Spacer",  speed: 3.5,  profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 195 },
       run:    { label: "Bieganie / Trail", speed: 10.0, profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 210 },
-      bike:   { label: "Rower",            speed: 20,  profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
-      gravel: { label: "Gravel",           speed: 22,  profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
+      bike:   { label: "Rower",            speed: 20,   profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
+      gravel: { label: "Gravel",           speed: 22,   profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
     };
 
     const DEFAULT_PACE = {
@@ -724,8 +725,9 @@
     let colorTrailsActive = false;
     let dynamicCrowds = [];
     let dynamicCrowdsKey = "";
-    let scenicTargets = []; // szczyty, wieże i punkty widokowe z Overpass API
+    let scenicTargets = [];
     let scenicTargetsKey = "";
+    const shownRouteSignatures = new Set();
     const routeCache = {};
     const customRoutes = [];
 
@@ -917,7 +919,7 @@
       }
     });
 
-    // --- OVERPASS API: Wykrywanie generatorów tłumu (parkingi, schroniska, atrakcje) ---
+    // --- OVERPASS API: Wykrywanie generatorów tłumu ---
     async function fetchDynamicCrowdsInView() {
       if (map.getZoom() < 11) return [];
 
@@ -1146,6 +1148,8 @@
       customRegionKeys.push(key);
       saveCustomRegion(key, data);
       activeRegion = key;
+      shownRouteSignatures.clear();
+      altIndex = 0;
       renderRegionSelect();
       renderCrowds();
       renderRoutes();
@@ -1167,6 +1171,7 @@
       dynamicCrowdsKey = "";
       scenicTargets = [];
       scenicTargetsKey = "";
+      shownRouteSignatures.clear();
       customStartLngLat = null;
       viaPoints = [];
       pickingVia = false;
@@ -1242,6 +1247,7 @@
       pickingVia = false;
       awaitingMapClick = false;
       altIndex = 0;
+      shownRouteSignatures.clear();
       advisorBox.style.display = "none";
       elePanel.style.display = "none";
       startModeSelect.value = "region";
@@ -1252,11 +1258,13 @@
     });
 
     clearHistoryBtn.addEventListener("click", () => {
-      if (!customRoutes.length) {
+      if (!customRoutes.length && shownRouteSignatures.size === 0) {
         setStatus("Brak wygenerowanych propozycji do usunięcia");
         return;
       }
       customRoutes.length = 0;
+      shownRouteSignatures.clear();
+      altIndex = 0;
       activeRouteId = null;
       routeGroup.clearLayers();
       hideSyncCursor();
@@ -1276,7 +1284,10 @@
     document.getElementById("resetStartBtn").addEventListener("click", () => {
       customStartLngLat = null; awaitingMapClick = false;
       if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
-      startModeSelect.value = "region"; updateStartUI();
+      startModeSelect.value = "region";
+      shownRouteSignatures.clear();
+      altIndex = 0;
+      updateStartUI();
       setStatus("Zresetowano punkt startowy");
     });
 
@@ -1289,6 +1300,8 @@
       if (!awaitingMapClick && startModeSelect.value !== "click") return;
       customStartLngLat = [e.latlng.lng, e.latlng.lat];
       awaitingMapClick = false;
+      shownRouteSignatures.clear();
+      altIndex = 0;
       setStartMarker(e.latlng.lng, e.latlng.lat);
       updateStartUI(); setStatus(`Ustawiono start (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`);
     });
@@ -1330,7 +1343,6 @@
       return result;
     }
 
-    // Mądrzejsze usuwanie ślepych odnóg: zostawia wejścia pod szczyt / wieżę / punkt widokowy
     function removeDumbDeadEnds(latlngs, maxGapMeters = 35) {
       if (latlngs.length < 30) return latlngs;
       const result = [];
@@ -1501,6 +1513,20 @@
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const targetKm = mode === "hours" ? val * getEffectiveSpeedKmh(type) : val;
 
+      // Nieprzekraczalna granica odchyłki: ±3% dla biegania, ±12% dla pozostałych
+      const maxTolerance = type === "run" ? 0.03 : 0.12;
+      const tolPercent = type === "run" ? 3 : 12;
+
+      function isWithinTolerance(km) {
+        return km > 0 && Math.abs(km - targetKm) / targetKm <= maxTolerance;
+      }
+
+      function routeSignature(coords, km) {
+        const mid = coords[Math.floor(coords.length / 2)] || [0, 0];
+        const qtr = coords[Math.floor(coords.length / 4)] || [0, 0];
+        return `${Math.round(km)}_${mid[0].toFixed(2)}_${mid[1].toFixed(2)}_${qtr[0].toFixed(2)}_${qtr[1].toFixed(2)}`;
+      }
+
       const reg = REGIONS[activeRegion];
       const startMode = startModeSelect.value;
       const center = map.getCenter();
@@ -1534,7 +1560,7 @@
             setStatus(`Trasa ma ${realKm} km — dobieram przedłużenie (${modeLabel})...`);
             const missingKm = (targetKm - realKm) * 0.72;
             const anchor = viaPoints[viaPoints.length - 1];
-            const angles = [45, 135, 225, 315].map(a => a + altIndex * 45);
+            const angles = [45, 135, 225, 315].map(a => a + altIndex * 36);
 
             const extResults = await Promise.all(
               angles.map(async (angle) => {
@@ -1556,13 +1582,13 @@
           best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits: crowdOverlapCount(coords, useQuietMode), customVia: true };
         }
       } else {
-        setStatus(`Sprawdzam 4 kierunki (${modeLabel}, wariant #${altIndex + 1})...`);
-        const rot = altIndex * 45;
+        setStatus(`Szukam propozycji #${altIndex + 1}/${MAX_ALTERNATIVES} (granica ±${tolPercent}%)...`);
+        const rot = altIndex * 36;
         const candidates = [
-          { name: "północno-wschodni", angle: 15 + rot },
-          { name: "południowo-wschodni", angle: 105 + rot },
-          { name: "południowo-zachodni", angle: 195 + rot },
-          { name: "północno-zachodni", angle: 285 + rot }
+          { name: "północno-wschodni", angle: 10 + rot },
+          { name: "południowo-wschodni", angle: 100 + rot },
+          { name: "południowo-zachodni", angle: 190 + rot },
+          { name: "północno-zachodni", angle: 280 + rot }
         ];
         const results = await Promise.all(
           candidates.map(async (c) => {
@@ -1572,60 +1598,51 @@
             const rawKm = calcDistanceKm(rawCoords);
             const cleaned = type === "hike" ? removeDumbDeadEnds(rawCoords, 35) : removeDeadEnds(rawCoords, 35);
             const cleanedKm = calcDistanceKm(cleaned);
-            const coords = cleanedKm >= rawKm * 0.8 ? cleaned : rawCoords;
-            const realKm = calcDistanceKm(coords);
-            const deadEndKm = Math.max(0, rawKm - realKm);
+            let coords = cleanedKm >= rawKm * 0.8 ? cleaned : rawCoords;
+            let realKm = calcDistanceKm(coords);
+
+            // Do 3 szybkich prób korekty długości dla każdego kandydata
+            for (let attempt = 0; attempt < 3; attempt++) {
+              if (isWithinTolerance(realKm)) break;
+              const scale = Math.max(0.45, Math.min(2.2, targetKm / realKm));
+              const retryWp = buildDirectionalLoop(start, targetKm * scale, type, c.angle);
+              const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, 0);
+              if (!retryRaw) break;
+              const rCleaned = type === "hike" ? removeDumbDeadEnds(retryRaw, 35) : removeDeadEnds(retryRaw, 35);
+              const rKm = calcDistanceKm(rCleaned);
+              if (Math.abs(rKm - targetKm) < Math.abs(realKm - targetKm)) {
+                coords = rCleaned;
+                realKm = rKm;
+              } else {
+                break;
+              }
+            }
+
+            // TWARDA GRANICA: odrzucamy wszystko poza ±3% (bieganie) lub ±12% (reszta)
+            if (!isWithinTolerance(realKm)) return null;
+
+            const sig = routeSignature(coords, realKm);
+            if (shownRouteSignatures.has(sig)) return null;
+
             const hits = crowdOverlapCount(coords, useQuietMode);
             return {
-              ...c, waypoints, coords, realKm, hits,
-              score: (useQuietMode ? hits * 100 : 0) + Math.abs(realKm - targetKm) * 5 + deadEndKm * 40
+              ...c, waypoints, coords, realKm, hits, sig,
+              score: (useQuietMode ? hits * 100 : 0) + Math.abs(realKm - targetKm) * 5
             };
           })
         );
         best = results.filter(Boolean).sort((a, b) => a.score - b.score)[0] || null;
-
-        if (!best) {
-          const waypoints = buildDirectionalLoop(start, targetKm, type, 15 + rot);
-          const fb = await fetchBRouterCoords(waypoints, type, false, true, 0);
-          if (fb) {
-            const coords = type === "hike" ? removeDumbDeadEnds(fb, 35) : removeDeadEnds(fb, 35);
-            best = { name: "północno-wschodni", waypoints, coords, realKm: calcDistanceKm(coords), hits: crowdOverlapCount(coords, useQuietMode), score: 0 };
-          }
-        }
-
-        // Wyjątek dla biegania: max odchyłka 3%, pozostałe tryby: 12% (wszystkie mają do 3 prób korekty)
-        const maxTolerance = type === "run" ? 0.03 : 0.12;
-        const maxAttempts = 3;
-
-        for (let attempt = 0; attempt < maxAttempts; attempt++) {
-          if (!best || best.realKm <= 0) break;
-          if (Math.abs(best.realKm - targetKm) / targetKm <= maxTolerance) break;
-
-          const scale = Math.max(0.45, Math.min(2.2, targetKm / best.realKm));
-          const retryWp = buildDirectionalLoop(start, targetKm * scale, type, best.angle);
-          const retryRaw = await fetchBRouterCoords(retryWp, type, avoidAsphalt, true, 0);
-          if (!retryRaw) break;
-
-          const cleaned = type === "hike" ? removeDumbDeadEnds(retryRaw, 35) : removeDeadEnds(retryRaw, 35);
-          const retryKm = calcDistanceKm(cleaned);
-          if (Math.abs(retryKm - targetKm) < Math.abs(best.realKm - targetKm)) {
-            best.waypoints = retryWp;
-            best.coords = cleaned;
-            best.realKm = retryKm;
-            best.hits = crowdOverlapCount(cleaned, useQuietMode);
-          } else {
-            break;
-          }
-        }
       }
 
       setGeneratingState(false);
 
       if (!best) {
-        setStatus("BRouter chwilowo nie odpowiedział — spróbuj ponownie za chwilę.");
-        showAdvisorNote("<strong>Brak połączenia z silnikiem tras (BRouter).</strong> Kliknij ponownie za chwilę.");
+        const msg = `<strong>Możliwości wyczerpane:</strong> brak innych tras w granicach <strong>±${tolPercent}%</strong> dla celu ${targetKm.toFixed(1)} km z tego punktu startowego. Przesuń start, zmień cel lub kliknij „Wyczyść historię”, aby przeglądać propozycje od nowa.`;
+        setStatus(`Brak kolejnych tras w limicie ±${tolPercent}%`);
+        showAdvisorNote(msg);
         return;
       }
+      if (best.sig) shownRouteSignatures.add(best.sig);
 
       const silenceScore = best.hits === 0 ? 96 : Math.max(65, 94 - best.hits * 4);
       const ele = calcElevationStats(best.coords);
@@ -1654,7 +1671,13 @@
     generateQuietBtn.addEventListener("click", () => generateRoute(true));
     generateNormalBtn.addEventListener("click", () => generateRoute(false));
     altBtn.addEventListener("click", () => {
-      altIndex = (altIndex + 1) % 4;
+      if (altIndex + 1 >= MAX_ALTERNATIVES) {
+        const tolPercent = (activeType === "run") ? 3 : 12;
+        showAdvisorNote(`<strong>Możliwości wyczerpane:</strong> pokazano już wszystkie ${MAX_ALTERNATIVES} propozycji w granicach <strong>±${tolPercent}%</strong>. Kliknij „Wyczyść historię” lub przesuń punkt startu.`);
+        setStatus("Wykorzystano 10 propozycji — brak kolejnych");
+        return;
+      }
+      altIndex++;
       generateRoute(lastModeQuiet);
     });
 
@@ -1705,6 +1728,8 @@
         document.querySelectorAll("[data-type]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeType = btn.dataset.type;
+        shownRouteSignatures.clear();
+        altIndex = 0;
         updatePaceUI(activeType);
         renderRoutes();
       };
