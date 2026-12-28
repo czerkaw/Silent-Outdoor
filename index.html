@@ -736,6 +736,7 @@
 
     // Zmienne do przeciągania śladu jak w Google Maps
     let isDraggingRoute = false;
+    let justFinishedDrag = false;
     let dragTempLine = null;
     let dragStartIdx = -1;
     let dragCurrentLatLng = null;
@@ -1298,7 +1299,7 @@
     });
 
     map.on("click", (e) => {
-      if (isDraggingRoute) return;
+      if (isDraggingRoute || justFinishedDrag) return;
       if (pickingVia) {
         viaPoints.push([e.latlng.lng, e.latlng.lat]);
         renderViaMarkers(); setStatus(`Dodano punkt pośredni #${viaPoints.length}`);
@@ -1333,6 +1334,8 @@
     map.on("mouseup", async () => {
       if (!isDraggingRoute) return;
       isDraggingRoute = false;
+      justFinishedDrag = true;
+      setTimeout(() => { justFinishedDrag = false; }, 120);
       map.dragging.enable();
       mapEl.style.cursor = "";
 
@@ -1535,9 +1538,14 @@
 
       const line2d = latlngs.map(p => [p[0], p[1]]);
       L.polyline(line2d, { color: "#ffffff", weight: 10, opacity: 0.9, lineCap: "round", lineJoin: "round", smoothFactor: 0, interactive: false }).addTo(routeGroup);
-      const poly = L.polyline(line2d, { color: ACTIVE_ROUTE_COLOR, weight: 5.5, opacity: 1, lineCap: "round", lineJoin: "round", smoothFactor: 0 }).addTo(routeGroup);
+      const poly = L.polyline(line2d, { color: ACTIVE_ROUTE_COLOR, weight: 5.5, opacity: 1, lineCap: "round", lineJoin: "round", smoothFactor: 0, interactive: false }).addTo(routeGroup);
 
-      poly.on("mousedown", (e) => {
+      // Szeroki, niewidzialny pas do łatwego chwytania trasy myszką
+      const hitLine = L.polyline(line2d, {
+        color: "#000000", weight: 22, opacity: 0, lineCap: "round", lineJoin: "round", smoothFactor: 0
+      }).addTo(routeGroup);
+
+      hitLine.on("mousedown", (e) => {
         if (!activeEleData || !activeEleData.points.length) return;
         L.DomEvent.stopPropagation(e);
         L.DomEvent.preventDefault(e);
@@ -1555,7 +1563,7 @@
         mapEl.style.cursor = "grabbing";
       });
 
-      poly.on("mousemove", (e) => {
+      hitLine.on("mousemove", (e) => {
         if (isDraggingRoute || !activeEleData || !activeEleData.points.length) return;
         let bestIdx = 0, bestDist = Infinity;
         for (let i = 0; i < activeEleData.points.length; i++) {
@@ -1567,7 +1575,7 @@
         mapEl.style.cursor = "grab";
       });
 
-      poly.on("mouseout", () => {
+      hitLine.on("mouseout", () => {
         if (!isDraggingRoute) {
           hideSyncCursor();
           mapEl.style.cursor = "";
