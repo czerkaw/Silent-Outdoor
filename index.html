@@ -449,7 +449,7 @@
           <span>Profil wysokościowy</span>
           <span class="ele-stats" id="eleStats"></span>
         </div>
-        <div class="ele-hover" id="eleHover">Najedź na wykres lub trasę, aby zsynchronizować</div>
+        <div class="ele-hover" id="eleHover">Najedź na wykres lub przeciągnij trasę na inną drogę</div>
         <svg id="eleChart" width="100%" height="72" viewBox="0 0 340 72" preserveAspectRatio="none"></svg>
       </div>
       <div class="map-status" id="statusBox">Gotowe</div>
@@ -733,6 +733,12 @@
 
     let activeEleData = null;
     let hoverMarker = null;
+
+    // Zmienne do przeciągania śladu jak w Google Maps
+    let isDraggingRoute = false;
+    let dragTempLine = null;
+    let dragStartIdx = -1;
+    let dragCurrentLatLng = null;
 
     const map = L.map("map").setView(REGIONS[activeRegion].center, REGIONS[activeRegion].zoom);
 
@@ -1047,7 +1053,7 @@
       if (line) line.setAttribute("visibility", "hidden");
       if (dot) dot.setAttribute("visibility", "hidden");
       if (hoverMarker) { map.removeLayer(hoverMarker); hoverMarker = null; }
-      eleHover.textContent = "Najedź na wykres lub trasę, aby zsynchronizować";
+      eleHover.textContent = "Najedź na wykres lub przeciągnij trasę na inną drogę";
     }
 
     function renderElevationProfile(latlngs) {
@@ -1077,7 +1083,7 @@
 
       elePanel.style.display = "block";
       eleStats.textContent = `↗ ${stats.ascent} m · ↘ ${stats.descent} m (${stats.min}–${stats.max} m)`;
-      eleHover.textContent = "Najedź na wykres lub trasę, aby zsynchronizować";
+      eleHover.textContent = "Najedź na wykres lub przeciągnij trasę na inną drogę";
 
       const svgPts = points.map(p => {
         const x = (p.distKm / totalKm) * w;
@@ -1292,6 +1298,7 @@
     });
 
     map.on("click", (e) => {
+      if (isDraggingRoute) return;
       if (pickingVia) {
         viaPoints.push([e.latlng.lng, e.latlng.lat]);
         renderViaMarkers(); setStatus(`Dodano punkt pośredni #${viaPoints.length}`);
@@ -1304,6 +1311,43 @@
       altIndex = 0;
       setStartMarker(e.latlng.lng, e.latlng.lat);
       updateStartUI(); setStatus(`Ustawiono start (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`);
+    });
+
+    // Globalna obsługa przeciągania śladu trasy
+    map.on("mousemove", (e) => {
+      if (!isDraggingRoute) return;
+      dragCurrentLatLng = e.latlng;
+      const anchor = activeEleData && activeEleData.points[dragStartIdx];
+      if (!anchor) return;
+
+      const pts = [[anchor.lat, anchor.lng], [e.latlng.lat, e.latlng.lng]];
+      if (!dragTempLine) {
+        dragTempLine = L.polyline(pts, {
+          color: "#2563eb", weight: 3, dashArray: "6 6", opacity: 0.9, interactive: false
+        }).addTo(map);
+      } else {
+        dragTempLine.setLatLngs(pts);
+      }
+    });
+
+    map.on("mouseup", async () => {
+      if (!isDraggingRoute) return;
+      isDraggingRoute = false;
+      map.dragging.enable();
+      mapEl.style.cursor = "";
+
+      if (dragTempLine) {
+        map.removeLayer(dragTempLine);
+        dragTempLine = null;
+      }
+
+      if (dragCurrentLatLng && dragStartIdx >= 0) {
+        const pt = dragCurrentLatLng;
+        const idx = dragStartIdx;
+        dragCurrentLatLng = null;
+        dragStartIdx = -1;
+        await rerouteAfterDrag(pt, idx);
+      }
     });
 
     document.getElementById("trailsToggle").addEventListener("change", (e) => {
@@ -1444,6 +1488,44 @@
       a.click();
     }
 
+    async function rerouteAfterDrag(draggedLatLng, routeIdx) {
+      const active = customRoutes.find(r => r.id === activeRouteId) || ROUTES.find(r => r.id === activeRouteId);
+      if (!active || !active.waypoints || active.waypoints.length < 2) return;
+
+      const ratio = activeEleData && activeEleData.points.length > 1
+        ? routeIdx / (activeEleData.points.length - 1)
+        : 0.5;
+      const insertAt = Math.max(1, Math.min(active.waypoints.length - 1, Math.round(ratio * (active.waypoints.length - 1))));
+
+      const newWaypoints = [...active.waypoints];
+      newWaypoints.splice(insertAt, 0, [draggedLatLng.lng, draggedLatLng.lat]);
+
+      setStatus("Przeliczanie trasy po przeciągnięciu...");
+      const newCoords = await fetchBRouterCoords(newWaypoints, active.type, avoidAsphaltEl.checked, true, 0);
+      if (!newCoords) {
+        setStatus("BRouter nie odpowiedział — przywrócono poprzedni ślad.");
+        return;
+      }
+
+      const realKm = calcDistanceKm(newCoords);
+      const hits = crowdOverlapCount(newCoords, lastModeQuiet);
+      const silenceScore = hits === 0 ? 96 : Math.max(65, 94 - hits * 4);
+      const ele = calcElevationStats(newCoords);
+      const eleTxt = ele ? ` · ↗ ${ele.ascent} m / ↘ ${ele.descent} m` : "";
+      const cfg = MODE_CONFIG[active.type] || MODE_CONFIG.hike;
+
+      active.waypoints = newWaypoints;
+      active.coords = newCoords;
+      active.silence = silenceScore;
+      active.title = `${REGIONS[activeRegion].name}: edytowana pętla ~${realKm} km`;
+      active.desc = `Trasa zmodyfikowana ręcznie (${eleTxt ? eleTxt.slice(3) : "bez profilu"}). Szacowany czas: ~${estimateHours(realKm, active.type)} h (${cfg.label}).`;
+
+      await showRouteOnMap(active);
+      renderRoutes();
+      setStatus(`Gotowe — zaktualizowano trasę (~${realKm} km)`);
+      showAdvisorNote(`<strong>Trasa zaktualizowana:</strong> przeciągnięto ślad (${realKm} km${eleTxt}, cisza ${silenceScore}/100).`);
+    }
+
     async function showRouteOnMap(route) {
       routeGroup.clearLayers();
       hideSyncCursor();
@@ -1455,8 +1537,26 @@
       L.polyline(line2d, { color: "#ffffff", weight: 10, opacity: 0.9, lineCap: "round", lineJoin: "round", smoothFactor: 0, interactive: false }).addTo(routeGroup);
       const poly = L.polyline(line2d, { color: ACTIVE_ROUTE_COLOR, weight: 5.5, opacity: 1, lineCap: "round", lineJoin: "round", smoothFactor: 0 }).addTo(routeGroup);
 
-      poly.on("mousemove", (e) => {
+      poly.on("mousedown", (e) => {
         if (!activeEleData || !activeEleData.points.length) return;
+        L.DomEvent.stopPropagation(e);
+        L.DomEvent.preventDefault(e);
+        map.dragging.disable();
+
+        let bestIdx = 0, bestDist = Infinity;
+        for (let i = 0; i < activeEleData.points.length; i++) {
+          const p = activeEleData.points[i];
+          const d = map.distance(e.latlng, [p.lat, p.lng]);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        isDraggingRoute = true;
+        dragStartIdx = bestIdx;
+        dragCurrentLatLng = e.latlng;
+        mapEl.style.cursor = "grabbing";
+      });
+
+      poly.on("mousemove", (e) => {
+        if (isDraggingRoute || !activeEleData || !activeEleData.points.length) return;
         let bestIdx = 0, bestDist = Infinity;
         for (let i = 0; i < activeEleData.points.length; i++) {
           const p = activeEleData.points[i];
@@ -1464,8 +1564,15 @@
           if (d < bestDist) { bestDist = d; bestIdx = i; }
         }
         updateSyncCursor(bestIdx);
+        mapEl.style.cursor = "grab";
       });
-      poly.on("mouseout", hideSyncCursor);
+
+      poly.on("mouseout", () => {
+        if (!isDraggingRoute) {
+          hideSyncCursor();
+          mapEl.style.cursor = "";
+        }
+      });
 
       map.fitBounds(poly.getBounds(), { padding: [45, 45] });
       renderElevationProfile(latlngs);
@@ -1605,7 +1712,6 @@
             let coords = cleanedKm >= rawKm * 0.8 ? cleaned : rawCoords;
             let realKm = calcDistanceKm(coords);
 
-            // Więcej prób dla biegania (5), aby łatwiej trafić w ±3%
             const maxRetry = type === "run" ? 5 : 3;
             for (let attempt = 0; attempt < maxRetry; attempt++) {
               if (isWithinTolerance(realKm)) break;
@@ -1682,7 +1788,7 @@
 
       customRoutes.unshift(routeObj);
       showAdvisorNote(`<strong>Gotowe (wariant #${altIndex + 1}):</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.${fallbackNote}`);
-      setStatus("Gotowe — trasa wyświetlona na czerwono");
+      setStatus("Gotowe — możesz przeciągnąć linię na inną drogę");
       await showRouteOnMap(routeObj);
       renderRoutes();
     }
