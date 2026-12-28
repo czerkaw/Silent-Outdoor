@@ -83,6 +83,7 @@
     }
     .btn:hover { background: #e9f2ed; }
     .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .layout { display: flex; flex: 1; overflow: hidden; }
     aside {
       width: 410px;
@@ -248,6 +249,13 @@
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-primary:hover { background: var(--primary-light); }
     .btn-primary:disabled, .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-undo {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+      font-weight: 600;
+    }
+    .btn-undo:hover:not(:disabled) { background: #fde68a; }
     .map-wrap {
       position: relative;
       flex: 1;
@@ -430,7 +438,10 @@
           </div>
           <div style="display:flex; gap:6px; align-items:center; justify-content:space-between;">
             <button class="btn" id="altBtn" style="flex:1;" title="Wygeneruj inny wariant trasy">Inna propozycja</button>
-            <button type="button" class="link-btn" id="clearHistoryBtn" style="color:#dc2626; white-space:nowrap;">Wyczyść historię</button>
+            <button type="button" class="btn btn-undo" id="undoDragBtn" disabled title="Cofnij ostatnie przeciągnięcie trasy">↩ Cofnij zmianę</button>
+          </div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="button" class="link-btn" id="clearHistoryBtn" style="color:#dc2626; white-space:nowrap;">Wyczyść historię tras</button>
           </div>
           <div class="advisor-box" id="advisorBox"></div>
         </div>
@@ -744,6 +755,9 @@
     const routeCache = {};
     const customRoutes = [];
 
+    // Stos historii do cofania ręcznych zmian trasy (drag & drop)
+    const undoStack = [];
+
     let activeEleData = null;
     let hoverMarker = null;
 
@@ -818,12 +832,46 @@
     const generateQuietBtn = document.getElementById("generateQuietBtn");
     const generateNormalBtn = document.getElementById("generateNormalBtn");
     const altBtn = document.getElementById("altBtn");
+    const undoDragBtn = document.getElementById("undoDragBtn");
     const clearHistoryBtn = document.getElementById("clearHistoryBtn");
     const toggleColorTrailsBtn = document.getElementById("toggleColorTrailsBtn");
     const elePanel = document.getElementById("elePanel");
     const eleStats = document.getElementById("eleStats");
     const eleHover = document.getElementById("eleHover");
     const eleChart = document.getElementById("eleChart");
+
+    function updateUndoUI() {
+      undoDragBtn.disabled = undoStack.length === 0;
+      undoDragBtn.textContent = undoStack.length > 0 ? `↩ Cofnij (${undoStack.length})` : "↩ Cofnij zmianę";
+    }
+
+    function clearUndoStack() {
+      undoStack.length = 0;
+      updateUndoUI();
+    }
+
+    async function undoLastDrag() {
+      if (!undoStack.length) return;
+      const snap = undoStack.pop();
+      updateUndoUI();
+
+      const target = customRoutes.find(r => r.id === snap.routeId) || ROUTES.find(r => r.id === snap.routeId);
+      if (!target) return;
+
+      target.waypoints = snap.waypoints;
+      target.coords = snap.coords;
+      target.silence = snap.silence;
+      target.title = snap.title;
+      target.desc = snap.desc;
+
+      await showRouteOnMap(target);
+      renderRoutes();
+      const km = calcDistanceKm(target.coords);
+      setStatus(`Cofnięto zmianę — przywrócono trasę (~${km} km)`);
+      showAdvisorNote(`<strong>Cofnięto ostatnią zmianę:</strong> przywrócono poprzedni przebieg trasy (~${km} km).`);
+    }
+
+    undoDragBtn.addEventListener("click", undoLastDrag);
 
     // Generuje listę temp biegowych od 3:30 do 12:00 co 5 sekund (np. 6:00, 6:05, 6:10...)
     function buildRunPaceOptions() {
@@ -1229,6 +1277,7 @@
       saveCustomRegion(key, data);
       activeRegion = key;
       shownRouteSignatures.clear();
+      clearUndoStack();
       altIndex = 0;
       renderRegionSelect();
       renderCrowds();
@@ -1244,6 +1293,7 @@
       activeEleData = null;
       hideSyncCursor();
       removeDragHandle();
+      clearUndoStack();
       colorTrailsGroup.clearLayers();
       colorTrailsActive = false;
       toggleColorTrailsBtn.classList.remove("active");
@@ -1321,6 +1371,7 @@
       viaGroup.clearLayers();
       hideSyncCursor();
       removeDragHandle();
+      clearUndoStack();
       activeEleData = null;
       if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
       viaPoints = [];
@@ -1346,6 +1397,7 @@
       }
       customRoutes.length = 0;
       shownRouteSignatures.clear();
+      clearUndoStack();
       altIndex = 0;
       activeRouteId = null;
       routeGroup.clearLayers();
@@ -1549,42 +1601,33 @@
       a.click();
     }
 
-    // Oblicza odległość punktu P od odcinka AB (w metrach)
-    function distToSegmentMeters(p, a, b) {
-      const x = p.lng, y = p.lat;
-      const x1 = a[0], y1 = a[1];
-      const x2 = b[0], y2 = b[1];
-      const dx = x2 - x1, dy = y2 - y1;
-      let t = 0;
-      if (dx !== 0 || dy !== 0) {
-        t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy);
-        t = Math.max(0, Math.min(1, t));
-      }
-      const projLat = y1 + t * dy;
-      const projLng = x1 + t * dx;
-      return map.distance([y, x], [projLat, projLng]);
-    }
-
+    // Kotwice pobierane bezpośrednio z realnego śladu + bezpiecznik przed zawrotkami + zapis do historii cofania
     async function rerouteAfterDrag(draggedLatLng, routeIdx) {
       const active = customRoutes.find(r => r.id === activeRouteId) || ROUTES.find(r => r.id === activeRouteId);
-      if (!active || !active.waypoints || active.waypoints.length < 2) return;
+      if (!active || !active.coords || active.coords.length < 10) return;
 
-      const grabPt = (activeEleData && activeEleData.points[routeIdx])
-        ? { lat: activeEleData.points[routeIdx].lat, lng: activeEleData.points[routeIdx].lng }
-        : draggedLatLng;
+      const oldKm = calcDistanceKm(active.coords);
+      const coords = active.coords;
 
-      let bestInsertAt = 1;
-      let minSegDist = Infinity;
-      for (let i = 0; i < active.waypoints.length - 1; i++) {
-        const d = distToSegmentMeters(grabPt, active.waypoints[i], active.waypoints[i + 1]);
-        if (d < minSegDist) {
-          minSegDist = d;
-          bestInsertAt = i + 1;
+      // Budujemy ~10 równomiernie rozłożonych kotwic ze śladu
+      const maxAnchors = 10;
+      const step = Math.max(1, Math.floor((coords.length - 1) / maxAnchors));
+      const newWaypoints = [];
+      let inserted = false;
+
+      for (let i = 0; i < coords.length; i += step) {
+        if (!inserted && i >= routeIdx) {
+          newWaypoints.push([draggedLatLng.lng, draggedLatLng.lat]);
+          inserted = true;
+        }
+        // Pomijamy stary punkt bardzo blisko miejsca chwycenia, żeby nie wymuszać zawrotki
+        if (Math.abs(i - routeIdx) > step * 0.6) {
+          newWaypoints.push([coords[i][1], coords[i][0]]);
         }
       }
-
-      const newWaypoints = [...active.waypoints];
-      newWaypoints.splice(bestInsertAt, 0, [draggedLatLng.lng, draggedLatLng.lat]);
+      if (!inserted) newWaypoints.push([draggedLatLng.lng, draggedLatLng.lat]);
+      const last = coords[coords.length - 1];
+      newWaypoints.push([last[1], last[0]]);
 
       setStatus("Przeliczanie trasy po przeciągnięciu...");
       const newCoords = await fetchBRouterCoords(newWaypoints, active.type, avoidAsphaltEl.checked, true, 0);
@@ -1594,6 +1637,25 @@
       }
 
       const realKm = calcDistanceKm(newCoords);
+
+      // Zabezpieczenie przed podwojeniem dystansu / zawrotką
+      if (realKm > oldKm + 8 && realKm > oldKm * 1.45) {
+        setStatus("Odrzucono zmianę — tworzyła duży objazd. Spróbuj bliżej istniejącej drogi.");
+        showAdvisorNote(`<strong>Odrzucono zmianę:</strong> przeciągnięcie w to miejsce wydłużało trasę z ${oldKm} km aż do ${realKm} km.`);
+        return;
+      }
+
+      // Zapisujemy poprzedni stan trasy do stosu cofania
+      undoStack.push({
+        routeId: active.id,
+        waypoints: active.waypoints ? active.waypoints.map(p => [...p]) : [],
+        coords: active.coords.map(p => [...p]),
+        silence: active.silence,
+        title: active.title,
+        desc: active.desc
+      });
+      updateUndoUI();
+
       const hits = crowdOverlapCount(newCoords, lastModeQuiet);
       const silenceScore = hits === 0 ? 96 : Math.max(65, 94 - hits * 4);
       const ele = calcElevationStats(newCoords);
@@ -1609,7 +1671,10 @@
       await showRouteOnMap(active);
       renderRoutes();
       setStatus(`Gotowe — zaktualizowano trasę (~${realKm} km)`);
-      showAdvisorNote(`<strong>Trasa zaktualizowana:</strong> przeciągnięto ślad (${realKm} km${eleTxt}, cisza ${silenceScore}/100).`);
+      showAdvisorNote(
+        `<strong>Trasa zaktualizowana:</strong> przeciągnięto ślad (${realKm} km${eleTxt}, cisza ${silenceScore}/100). ` +
+        `<button type="button" class="link-btn" onclick="undoLastDrag()" style="margin-left:6px; color:#92400e;">↩ Cofnij tę zmianę</button>`
+      );
     }
 
     async function showRouteOnMap(route) {
@@ -1807,7 +1872,7 @@
       setGeneratingState(false);
 
       if (!best) {
-        const msg = `<strong>Możliwości wyczerpane:</strong> brak innych tras dla celu ${targetKm.toFixed(1)} km z tego punktu startowego. Przesuń start, zmień cel lub kliknij „Wyczyść historię”, aby przeglądać propozycje od nowa.`;
+        const msg = `<strong>Możliwości wyczerpane:</strong> brak innych tras dla celu ${targetKm.toFixed(1)} km z tego punktu startowego. Przesuń start, zmień cel lub kliknij „Wyczyść historię tras”, aby przeglądać propozycje od nowa.`;
         setStatus("Brak kolejnych tras w tym miejscu");
         showAdvisorNote(msg);
         return;
@@ -1836,6 +1901,7 @@
         waypoints: best.waypoints, coords: best.coords, isCustom: true
       };
 
+      clearUndoStack();
       customRoutes.unshift(routeObj);
       showAdvisorNote(`<strong>Gotowe (wariant #${altIndex + 1}):</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.${fallbackNote}`);
       setStatus("Gotowe — najedź na trasę i przeciągnij białą kropkę");
@@ -1848,7 +1914,7 @@
     altBtn.addEventListener("click", () => {
       if (altIndex + 1 >= MAX_ALTERNATIVES) {
         const tolPercent = (activeType === "run") ? 3 : 12;
-        showAdvisorNote(`<strong>Możliwości wyczerpane:</strong> pokazano już wszystkie ${MAX_ALTERNATIVES} propozycji (limit ±${tolPercent}%). Kliknij „Wyczyść historię” lub przesuń punkt startu.`);
+        showAdvisorNote(`<strong>Możliwości wyczerpane:</strong> pokazano już wszystkie ${MAX_ALTERNATIVES} propozycji (limit ±${tolPercent}%). Kliknij „Wyczyść historię tras” lub przesuń punkt startu.`);
         setStatus("Wykorzystano 10 propozycji — brak kolejnych");
         return;
       }
@@ -1938,6 +2004,7 @@
     renderCrowds();
     renderSeasonalClosures();
     renderRoutes();
+    updateUndoUI();
   </script>
 </body>
 </html>
