@@ -1491,17 +1491,44 @@
       a.click();
     }
 
+    // Oblicza odległość punktu P od odcinka AB (w metrach)
+    function distToSegmentMeters(p, a, b) {
+      const x = p.lng, y = p.lat;
+      const x1 = a[0], y1 = a[1];
+      const x2 = b[0], y2 = b[1];
+      const dx = x2 - x1, dy = y2 - y1;
+      let t = 0;
+      if (dx !== 0 || dy !== 0) {
+        t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy);
+        t = Math.max(0, Math.min(1, t));
+      }
+      const projLat = y1 + t * dy;
+      const projLng = x1 + t * dx;
+      return map.distance([y, x], [projLat, projLng]);
+    }
+
     async function rerouteAfterDrag(draggedLatLng, routeIdx) {
       const active = customRoutes.find(r => r.id === activeRouteId) || ROUTES.find(r => r.id === activeRouteId);
       if (!active || !active.waypoints || active.waypoints.length < 2) return;
 
-      const ratio = activeEleData && activeEleData.points.length > 1
-        ? routeIdx / (activeEleData.points.length - 1)
-        : 0.5;
-      const insertAt = Math.max(1, Math.min(active.waypoints.length - 1, Math.round(ratio * (active.waypoints.length - 1))));
+      // Bierzemy dokładnie ten punkt, w którym użytkownik chwycił trasę
+      const grabPt = (activeEleData && activeEleData.points[routeIdx])
+        ? { lat: activeEleData.points[routeIdx].lat, lng: activeEleData.points[routeIdx].lng }
+        : draggedLatLng;
+
+      // Szukamy, między którymi kolejnymi waypointami leży miejsce chwycenia
+      let bestInsertAt = 1;
+      let minSegDist = Infinity;
+      for (let i = 0; i < active.waypoints.length - 1; i++) {
+        const d = distToSegmentMeters(grabPt, active.waypoints[i], active.waypoints[i + 1]);
+        if (d < minSegDist) {
+          minSegDist = d;
+          bestInsertAt = i + 1;
+        }
+      }
 
       const newWaypoints = [...active.waypoints];
-      newWaypoints.splice(insertAt, 0, [draggedLatLng.lng, draggedLatLng.lat]);
+      newWaypoints.splice(bestInsertAt, 0, [draggedLatLng.lng, draggedLatLng.lat]);
 
       setStatus("Przeliczanie trasy po przeciągnięciu...");
       const newCoords = await fetchBRouterCoords(newWaypoints, active.type, avoidAsphaltEl.checked, true, 0);
