@@ -268,6 +268,19 @@
       justify-content: center;
       box-shadow: 0 1px 4px rgba(0,0,0,0.35);
     }
+    .route-drag-handle {
+      background: #ffffff;
+      border: 3px solid #ff1e1e;
+      border-radius: 50%;
+      width: 14px;
+      height: 14px;
+      cursor: grab;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    .route-drag-handle:active {
+      cursor: grabbing;
+      transform: scale(1.25);
+    }
     .elevation-panel {
       position: absolute;
       bottom: 16px;
@@ -449,7 +462,7 @@
           <span>Profil wysokościowy</span>
           <span class="ele-stats" id="eleStats"></span>
         </div>
-        <div class="ele-hover" id="eleHover">Najedź na wykres lub przeciągnij trasę na inną drogę</div>
+        <div class="ele-hover" id="eleHover">Najedź na wykres lub przeciągnij białą kropkę na trasie</div>
         <svg id="eleChart" width="100%" height="72" viewBox="0 0 340 72" preserveAspectRatio="none"></svg>
       </div>
       <div class="map-status" id="statusBox">Gotowe</div>
@@ -734,12 +747,12 @@
     let activeEleData = null;
     let hoverMarker = null;
 
-    // Zmienne do przeciągania śladu jak w Google Maps
+    // Natywny uchwyt przeciągania śladu (L.marker draggable: true)
     let isDraggingRoute = false;
     let justFinishedDrag = false;
     let dragTempLine = null;
-    let dragStartIdx = -1;
-    let dragCurrentLatLng = null;
+    let dragHandleMarker = null;
+    let dragAnchorIdx = -1;
 
     const map = L.map("map").setView(REGIONS[activeRegion].center, REGIONS[activeRegion].zoom);
 
@@ -852,6 +865,66 @@
       const raw = parseFloat(paceInput.value);
       if (!raw || raw <= 0) return (MODE_CONFIG[key] || MODE_CONFIG.hike).speed;
       return raw;
+    }
+
+    // --- Natywny uchwyt drag & drop (L.marker draggable: true) ---
+    function removeDragHandle() {
+      if (dragHandleMarker) {
+        map.removeLayer(dragHandleMarker);
+        dragHandleMarker = null;
+      }
+    }
+
+    function createOrMoveDragHandle(latlng, idx) {
+      dragAnchorIdx = idx;
+      if (!dragHandleMarker) {
+        const icon = L.divIcon({
+          className: "route-drag-handle",
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        });
+        dragHandleMarker = L.marker(latlng, {
+          icon,
+          draggable: true,
+          zIndexOffset: 1000
+        }).addTo(map);
+
+        dragHandleMarker.on("dragstart", () => {
+          isDraggingRoute = true;
+          map.dragging.disable();
+        });
+
+        dragHandleMarker.on("drag", (e) => {
+          const anchor = activeEleData && activeEleData.points[dragAnchorIdx];
+          if (!anchor) return;
+          const pts = [[anchor.lat, anchor.lng], [e.latlng.lat, e.latlng.lng]];
+          if (!dragTempLine) {
+            dragTempLine = L.polyline(pts, {
+              color: "#2563eb", weight: 3, dashArray: "6 6", opacity: 0.9, interactive: false
+            }).addTo(map);
+          } else {
+            dragTempLine.setLatLngs(pts);
+          }
+        });
+
+        dragHandleMarker.on("dragend", async (e) => {
+          isDraggingRoute = false;
+          justFinishedDrag = true;
+          setTimeout(() => { justFinishedDrag = false; }, 200);
+          map.dragging.enable();
+
+          if (dragTempLine) {
+            map.removeLayer(dragTempLine);
+            dragTempLine = null;
+          }
+          const newLatLng = e.target.getLatLng();
+          const idxCopy = dragAnchorIdx;
+          removeDragHandle();
+          await rerouteAfterDrag(newLatLng, idxCopy);
+        });
+      } else {
+        dragHandleMarker.setLatLng(latlng);
+      }
     }
 
     // --- OVERPASS API: Kolorowe szlaki (WŁ / WYŁ) ---
@@ -1054,7 +1127,7 @@
       if (line) line.setAttribute("visibility", "hidden");
       if (dot) dot.setAttribute("visibility", "hidden");
       if (hoverMarker) { map.removeLayer(hoverMarker); hoverMarker = null; }
-      eleHover.textContent = "Najedź na wykres lub przeciągnij trasę na inną drogę";
+      eleHover.textContent = "Najedź na wykres lub przeciągnij białą kropkę na trasie";
     }
 
     function renderElevationProfile(latlngs) {
@@ -1084,7 +1157,7 @@
 
       elePanel.style.display = "block";
       eleStats.textContent = `↗ ${stats.ascent} m · ↘ ${stats.descent} m (${stats.min}–${stats.max} m)`;
-      eleHover.textContent = "Najedź na wykres lub przeciągnij trasę na inną drogę";
+      eleHover.textContent = "Najedź na wykres lub przeciągnij białą kropkę na trasie";
 
       const svgPts = points.map(p => {
         const x = (p.distKm / totalKm) * w;
@@ -1170,6 +1243,7 @@
       elePanel.style.display = "none";
       activeEleData = null;
       hideSyncCursor();
+      removeDragHandle();
       colorTrailsGroup.clearLayers();
       colorTrailsActive = false;
       toggleColorTrailsBtn.classList.remove("active");
@@ -1246,6 +1320,7 @@
       routeGroup.clearLayers();
       viaGroup.clearLayers();
       hideSyncCursor();
+      removeDragHandle();
       activeEleData = null;
       if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
       viaPoints = [];
@@ -1275,6 +1350,7 @@
       activeRouteId = null;
       routeGroup.clearLayers();
       hideSyncCursor();
+      removeDragHandle();
       activeEleData = null;
       elePanel.style.display = "none";
       advisorBox.style.display = "none";
@@ -1314,42 +1390,24 @@
       updateStartUI(); setStatus(`Ustawiono start (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`);
     });
 
-    // Globalna obsługa przeciągania śladu trasy
+    // Pokazuj biały uchwyt do przeciągania, gdy kursor jest blisko czerwonej trasy
     map.on("mousemove", (e) => {
-      if (!isDraggingRoute) return;
-      dragCurrentLatLng = e.latlng;
-      const anchor = activeEleData && activeEleData.points[dragStartIdx];
-      if (!anchor) return;
-
-      const pts = [[anchor.lat, anchor.lng], [e.latlng.lat, e.latlng.lng]];
-      if (!dragTempLine) {
-        dragTempLine = L.polyline(pts, {
-          color: "#2563eb", weight: 3, dashArray: "6 6", opacity: 0.9, interactive: false
-        }).addTo(map);
-      } else {
-        dragTempLine.setLatLngs(pts);
+      if (isDraggingRoute || !activeEleData || !activeEleData.points.length) return;
+      let bestIdx = 0, bestDist = Infinity;
+      for (let i = 0; i < activeEleData.points.length; i++) {
+        const p = activeEleData.points[i];
+        const d = map.distance(e.latlng, [p.lat, p.lng]);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
       }
-    });
-
-    map.on("mouseup", async () => {
-      if (!isDraggingRoute) return;
-      isDraggingRoute = false;
-      justFinishedDrag = true;
-      setTimeout(() => { justFinishedDrag = false; }, 120);
-      map.dragging.enable();
-      mapEl.style.cursor = "";
-
-      if (dragTempLine) {
-        map.removeLayer(dragTempLine);
-        dragTempLine = null;
-      }
-
-      if (dragCurrentLatLng && dragStartIdx >= 0) {
-        const pt = dragCurrentLatLng;
-        const idx = dragStartIdx;
-        dragCurrentLatLng = null;
-        dragStartIdx = -1;
-        await rerouteAfterDrag(pt, idx);
+      const pt = activeEleData.points[bestIdx];
+      const p1 = map.latLngToContainerPoint(e.latlng);
+      const p2 = map.latLngToContainerPoint([pt.lat, pt.lng]);
+      if (p1.distanceTo(p2) < 22) {
+        updateSyncCursor(bestIdx);
+        createOrMoveDragHandle([pt.lat, pt.lng], bestIdx);
+      } else if (!isDraggingRoute) {
+        removeDragHandle();
+        hideSyncCursor();
       }
     });
 
@@ -1511,12 +1569,10 @@
       const active = customRoutes.find(r => r.id === activeRouteId) || ROUTES.find(r => r.id === activeRouteId);
       if (!active || !active.waypoints || active.waypoints.length < 2) return;
 
-      // Bierzemy dokładnie ten punkt, w którym użytkownik chwycił trasę
       const grabPt = (activeEleData && activeEleData.points[routeIdx])
         ? { lat: activeEleData.points[routeIdx].lat, lng: activeEleData.points[routeIdx].lng }
         : draggedLatLng;
 
-      // Szukamy, między którymi kolejnymi waypointami leży miejsce chwycenia
       let bestInsertAt = 1;
       let minSegDist = Infinity;
       for (let i = 0; i < active.waypoints.length - 1; i++) {
@@ -1559,6 +1615,7 @@
     async function showRouteOnMap(route) {
       routeGroup.clearLayers();
       hideSyncCursor();
+      removeDragHandle();
       activeRouteId = route.id;
       const latlngs = route.coords ? route.coords : await fetchBRouterTrack(route);
       if (!latlngs) return null;
@@ -1566,48 +1623,6 @@
       const line2d = latlngs.map(p => [p[0], p[1]]);
       L.polyline(line2d, { color: "#ffffff", weight: 10, opacity: 0.9, lineCap: "round", lineJoin: "round", smoothFactor: 0, interactive: false }).addTo(routeGroup);
       const poly = L.polyline(line2d, { color: ACTIVE_ROUTE_COLOR, weight: 5.5, opacity: 1, lineCap: "round", lineJoin: "round", smoothFactor: 0, interactive: false }).addTo(routeGroup);
-
-      // Szeroki, niewidzialny pas do łatwego chwytania trasy myszką
-      const hitLine = L.polyline(line2d, {
-        color: "#000000", weight: 22, opacity: 0, lineCap: "round", lineJoin: "round", smoothFactor: 0
-      }).addTo(routeGroup);
-
-      hitLine.on("mousedown", (e) => {
-        if (!activeEleData || !activeEleData.points.length) return;
-        L.DomEvent.stopPropagation(e);
-        L.DomEvent.preventDefault(e);
-        map.dragging.disable();
-
-        let bestIdx = 0, bestDist = Infinity;
-        for (let i = 0; i < activeEleData.points.length; i++) {
-          const p = activeEleData.points[i];
-          const d = map.distance(e.latlng, [p.lat, p.lng]);
-          if (d < bestDist) { bestDist = d; bestIdx = i; }
-        }
-        isDraggingRoute = true;
-        dragStartIdx = bestIdx;
-        dragCurrentLatLng = e.latlng;
-        mapEl.style.cursor = "grabbing";
-      });
-
-      hitLine.on("mousemove", (e) => {
-        if (isDraggingRoute || !activeEleData || !activeEleData.points.length) return;
-        let bestIdx = 0, bestDist = Infinity;
-        for (let i = 0; i < activeEleData.points.length; i++) {
-          const p = activeEleData.points[i];
-          const d = map.distance(e.latlng, [p.lat, p.lng]);
-          if (d < bestDist) { bestDist = d; bestIdx = i; }
-        }
-        updateSyncCursor(bestIdx);
-        mapEl.style.cursor = "grab";
-      });
-
-      hitLine.on("mouseout", () => {
-        if (!isDraggingRoute) {
-          hideSyncCursor();
-          mapEl.style.cursor = "";
-        }
-      });
 
       map.fitBounds(poly.getBounds(), { padding: [45, 45] });
       renderElevationProfile(latlngs);
@@ -1823,7 +1838,7 @@
 
       customRoutes.unshift(routeObj);
       showAdvisorNote(`<strong>Gotowe (wariant #${altIndex + 1}):</strong> ${viaTitle} (${best.realKm} km${eleTxt}, cisza ${silenceScore}/100) — ${crowdNote}.${fallbackNote}`);
-      setStatus("Gotowe — możesz przeciągnąć linię na inną drogę");
+      setStatus("Gotowe — najedź na trasę i przeciągnij białą kropkę");
       await showRouteOnMap(routeObj);
       renderRoutes();
     }
