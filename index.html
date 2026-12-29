@@ -35,7 +35,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* HEADER */
     header {
       background: var(--primary);
       color: #fff;
@@ -57,12 +56,7 @@
     }
     .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.1; }
     .brand span { font-size: 11px; opacity: 0.82; }
-    .region-picker {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .region-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .region-picker select {
       padding: 7px 14px;
       border-radius: 999px;
@@ -88,7 +82,6 @@
     }
     .btn-header-action:hover { background: rgba(255,255,255,0.26); }
 
-    /* LAYOUT */
     .layout { display: flex; flex: 1; overflow: hidden; }
     aside {
       width: 400px;
@@ -100,12 +93,7 @@
       overflow: hidden;
       z-index: 500;
     }
-    .sidebar-scroll {
-      overflow-y: auto;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
+    .sidebar-scroll { overflow-y: auto; flex: 1; display: flex; flex-direction: column; }
     .controls {
       padding: 14px 16px 10px;
       display: flex;
@@ -114,7 +102,6 @@
       border-bottom: 1px solid var(--border);
     }
 
-    /* ACTIVITY GRID */
     .section-label {
       font-size: 11px;
       font-weight: 700;
@@ -123,11 +110,7 @@
       color: var(--muted);
       margin-bottom: 6px;
     }
-    .mode-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
+    .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .mode-btn {
       display: flex;
       flex-direction: column;
@@ -153,7 +136,6 @@
       box-shadow: 0 0 0 1px var(--primary);
     }
 
-    /* PLANNER CARD */
     .planner {
       background: var(--surface);
       border: 1px solid #e2e8e4;
@@ -163,17 +145,9 @@
       flex-direction: column;
       gap: 10px;
     }
-    .planner-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
+    .planner-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
-    .field label, .field > span {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-soft);
-    }
+    .field label, .field > span { font-size: 11px; font-weight: 600; color: var(--text-soft); }
     .field input, .field select {
       width: 100%;
       padding: 8px 10px;
@@ -186,9 +160,7 @@
       outline: none;
       transition: border-color 0.15s;
     }
-    .field input:focus, .field select:focus {
-      border-color: var(--primary);
-    }
+    .field input:focus, .field select:focus { border-color: var(--primary); }
     .start-row {
       display: flex;
       align-items: center;
@@ -198,7 +170,6 @@
       gap: 8px;
     }
 
-    /* PRIMARY BUTTONS */
     .cta-row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; }
     .btn {
       border: 1px solid var(--border);
@@ -224,21 +195,12 @@
       box-shadow: 0 2px 6px rgba(26, 67, 49, 0.25);
     }
     .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
-    .btn-secondary {
-      background: #fff;
-      color: var(--primary);
-      border-color: #c5d6cc;
-    }
+    .btn-secondary { background: #fff; color: var(--primary); border-color: #c5d6cc; }
     .btn-secondary:hover:not(:disabled) { background: var(--primary-soft); }
-    .btn-undo {
-      background: #fef3c7;
-      border-color: #fcd34d;
-      color: #92400e;
-    }
+    .btn-undo { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
     .btn-undo:hover:not(:disabled) { background: #fde68a; }
     .btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 9px; }
 
-    /* COLLAPSIBLE ADVANCED */
     details.advanced {
       background: #fff;
       border: 1px solid var(--border);
@@ -257,12 +219,7 @@
       user-select: none;
     }
     details.advanced summary::-webkit-details-marker { display: none; }
-    details.advanced summary::after {
-      content: "Rozwiń ▾";
-      font-size: 11px;
-      color: var(--muted);
-      font-weight: 500;
-    }
+    details.advanced summary::after { content: "Rozwiń ▾"; font-size: 11px; color: var(--muted); font-weight: 500; }
     details.advanced[open] summary::after { content: "Zwiń ▴"; }
     .adv-body {
       margin-top: 10px;
@@ -282,6 +239,7 @@
       cursor: pointer;
     }
     .checkbox-inline input { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
+    .checkbox-inline.disabled { opacity: 0.55; cursor: default; }
     .via-box {
       background: var(--surface);
       border: 1px dashed #cbd5e1;
@@ -306,7 +264,6 @@
     }
     .link-btn.danger { color: #dc2626; }
 
-    /* ADVISOR TOAST */
     .advisor-box {
       background: #eef6f1;
       border: 1px solid #c6e0d0;
@@ -318,19 +275,13 @@
       display: none;
     }
 
-    /* ROUTE LIST */
     .list-header {
       padding: 12px 16px 6px;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
-    .list {
-      padding: 4px 16px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    .list { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
     .card {
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -340,10 +291,7 @@
       transition: all 0.15s ease;
     }
     .card:hover { border-color: #cbd5e1; }
-    .card.selected {
-      border-color: var(--route-red);
-      box-shadow: 0 0 0 2px rgba(239, 35, 60, 0.12);
-    }
+    .card.selected { border-color: var(--route-red); box-shadow: 0 0 0 2px rgba(239, 35, 60, 0.12); }
     .card-top {
       display: flex;
       justify-content: space-between;
@@ -360,20 +308,10 @@
       vertical-align: middle;
       background: var(--route-red);
     }
-    .badge-silence {
-      background: var(--primary-soft);
-      color: var(--primary);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
     .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
     .desc { font-size: 12.5px; line-height: 1.45; margin-bottom: 10px; color: var(--text-soft); }
     .card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-    /* MAP */
     .map-wrap { position: relative; flex: 1; display: flex; flex-direction: column; }
     #map { flex: 1; height: 100%; }
     #map.picking-start, #map.picking-via { cursor: crosshair; }
@@ -396,10 +334,10 @@
       width: 14px; height: 14px;
       cursor: grab;
       box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+      will-change: transform;
     }
     .route-drag-handle:active { cursor: grabbing; transform: scale(1.25); }
 
-    /* ELEVATION PANEL */
     .elevation-panel {
       position: absolute;
       bottom: 18px;
@@ -427,13 +365,7 @@
       flex-wrap: wrap;
     }
     .ele-stats { font-weight: 600; color: var(--text-soft); }
-    .ele-hover {
-      font-size: 11px;
-      color: var(--route-red);
-      font-weight: 600;
-      min-height: 15px;
-      margin-bottom: 4px;
-    }
+    .ele-hover { font-size: 11px; color: var(--route-red); font-weight: 600; min-height: 15px; margin-bottom: 4px; }
     #eleChart { cursor: crosshair; display: block; }
 
     .map-status {
@@ -466,7 +398,6 @@
     }
     .gpx-label:hover { background: #d5e6dc; }
 
-    /* MOBILE */
     @media (max-width: 768px) {
       header { padding: 8px 12px; }
       .brand span { display: none; }
@@ -566,23 +497,13 @@
           <details class="advanced">
             <summary>Opcje zaawansowane i warstwy mapy</summary>
             <div class="adv-body">
-              <div class="field">
-                <label for="minSilence">Minimalny poziom ciszy</label>
-                <select id="minSilence">
-                  <option value="0">Dowolna</option>
-                  <option value="80">80+ / 100</option>
-                  <option value="88" selected>88+ / 100</option>
-                  <option value="92">92+ / 100</option>
-                </select>
-              </div>
-
               <label class="checkbox-inline">
                 <input type="checkbox" id="preferOfficialTrails" checked />
                 Priorytet: oficjalne szlaki (góry)
               </label>
-              <label class="checkbox-inline">
+              <label class="checkbox-inline" id="avoidAsphaltLabel">
                 <input type="checkbox" id="avoidAsphalt" checked />
-                Unikaj asfaltu (szutry, dukty, ścieżki)
+                <span id="avoidAsphaltText">Unikaj asfaltu (szutry, dukty, ścieżki)</span>
               </label>
 
               <div class="via-box">
@@ -644,7 +565,7 @@
       nordic: { label: "Nordic / Spacer",  speed: 3.5,  profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 195 },
       run:    { label: "Bieganie / Trail", speed: 10.0, profile: "trekking",        offroadProfile: "hiking-mountain", radiusFactor: 210 },
       bike:   { label: "Rower",            speed: 20,   profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
-      gravel: { label: "Gravel",           speed: 22,   profile: "gravel",          offroadProfile: "mtb-light",       radiusFactor: 250 }
+      gravel: { label: "Gravel",           speed: 22,   profile: "gravel",          offroadProfile: "gravel",          radiusFactor: 250 }
     };
 
     const DEFAULT_PACE = {
@@ -664,8 +585,7 @@
 
     const REGIONS = {
       bukowa: {
-        name: "Puszcza Bukowa",
-        center: [53.355, 14.66], zoom: 12, start: [14.668, 53.332],
+        name: "Puszcza Bukowa", center: [53.355, 14.66], zoom: 12, start: [14.668, 53.332],
         crowds: [
           { lat: 53.368, lng: 14.618, radius: 700, label: "Strefa tłumu: główne parkingi" },
           { lat: 53.346, lng: 14.651, radius: 600, label: "Strefa tłumu: Polana Dobropolska" },
@@ -674,126 +594,77 @@
         ]
       },
       tatry: {
-        name: "Tatry",
-        center: [49.255, 19.93], zoom: 11, start: [19.839, 49.279],
+        name: "Tatry", center: [49.255, 19.93], zoom: 11, start: [19.839, 49.279],
         crowds: [
           { lat: 49.201, lng: 20.071, radius: 1400, label: "Strefa tłumu: Morskie Oko" },
           { lat: 49.251, lng: 19.934, radius: 1000, label: "Strefa tłumu: Giewont" }
         ]
       },
       bieszczady: {
-        name: "Bieszczady",
-        center: [49.145, 22.58], zoom: 11, start: [22.567, 49.218],
+        name: "Bieszczady", center: [49.145, 22.58], zoom: 11, start: [22.567, 49.218],
         crowds: [
           { lat: 49.158, lng: 22.502, radius: 1300, label: "Strefa tłumu: Połonina Wetlińska" },
           { lat: 49.075, lng: 22.726, radius: 1300, label: "Strefa tłumu: Tarnica" }
         ]
       },
       pieniny: {
-        name: "Pieniny",
-        center: [49.418, 20.415], zoom: 12, start: [20.431, 49.402],
+        name: "Pieniny", center: [49.418, 20.415], zoom: 12, start: [20.431, 49.402],
         crowds: [
           { lat: 49.414, lng: 20.414, radius: 700, label: "Strefa tłumu: Trzy Korony" },
           { lat: 49.417, lng: 20.440, radius: 600, label: "Strefa tłumu: Sokolica" }
         ]
       },
       beskid_zywiecki: {
-        name: "Beskid Żywiecki",
-        center: [49.573, 19.53], zoom: 11, start: [19.520, 49.595],
+        name: "Beskid Żywiecki", center: [49.573, 19.53], zoom: 11, start: [19.520, 49.595],
         crowds: [
           { lat: 49.573, lng: 19.529, radius: 1000, label: "Strefa tłumu: Babia Góra" },
           { lat: 49.528, lng: 19.318, radius: 800, label: "Strefa tłumu: Pilsko" }
         ]
       },
       beskid_slaski: {
-        name: "Beskid Śląski",
-        center: [49.68, 19.03], zoom: 11, start: [19.042, 49.660],
+        name: "Beskid Śląski", center: [49.68, 19.03], zoom: 11, start: [19.042, 49.660],
         crowds: [
           { lat: 49.684, lng: 19.030, radius: 800, label: "Strefa tłumu: Skrzyczne" },
           { lat: 49.674, lng: 18.817, radius: 700, label: "Strefa tłumu: Czantoria" }
         ]
       },
-      beskid_maly: {
-        name: "Beskid Mały",
-        center: [49.79, 19.34], zoom: 12, start: [19.338, 49.772],
-        crowds: [{ lat: 49.794, lng: 19.373, radius: 600, label: "Strefa tłumu: Leskowiec" }]
-      },
+      beskid_maly: { name: "Beskid Mały", center: [49.79, 19.34], zoom: 12, start: [19.338, 49.772], crowds: [{ lat: 49.794, lng: 19.373, radius: 600, label: "Strefa tłumu: Leskowiec" }] },
       beskid_sadecki: {
-        name: "Beskid Sądecki",
-        center: [49.45, 20.69], zoom: 11, start: [20.680, 49.430],
+        name: "Beskid Sądecki", center: [49.45, 20.69], zoom: 11, start: [20.680, 49.430],
         crowds: [
           { lat: 49.448, lng: 20.604, radius: 700, label: "Strefa tłumu: Radziejowa" },
           { lat: 49.419, lng: 20.955, radius: 700, label: "Strefa tłumu: Jaworzyna Krynicka" }
         ]
       },
       beskid_niski: { name: "Beskid Niski", center: [49.52, 21.45], zoom: 10, start: [21.375, 49.535], crowds: [] },
-      beskid_wyspowy: {
-        name: "Beskid Wyspowy",
-        center: [49.66, 20.17], zoom: 11, start: [20.235, 49.640],
-        crowds: [{ lat: 49.656, lng: 20.273, radius: 600, label: "Strefa tłumu: Mogielica" }]
-      },
-      gorce: {
-        name: "Gorce",
-        center: [49.55, 20.12], zoom: 12, start: [20.115, 49.525],
-        crowds: [{ lat: 49.542, lng: 20.118, radius: 800, label: "Strefa tłumu: Turbacz" }]
-      },
+      beskid_wyspowy: { name: "Beskid Wyspowy", center: [49.66, 20.17], zoom: 11, start: [20.235, 49.640], crowds: [{ lat: 49.656, lng: 20.273, radius: 600, label: "Strefa tłumu: Mogielica" }] },
+      gorce: { name: "Gorce", center: [49.55, 20.12], zoom: 12, start: [20.115, 49.525], crowds: [{ lat: 49.542, lng: 20.118, radius: 800, label: "Strefa tłumu: Turbacz" }] },
       karkonosze: {
-        name: "Karkonosze",
-        center: [50.745, 15.65], zoom: 12, start: [15.640, 50.770],
+        name: "Karkonosze", center: [50.745, 15.65], zoom: 12, start: [15.640, 50.770],
         crowds: [
           { lat: 50.736, lng: 15.740, radius: 1100, label: "Strefa tłumu: Śnieżka" },
           { lat: 50.779, lng: 15.541, radius: 700, label: "Strefa tłumu: Wodospad Kamieńczyka" }
         ]
       },
-      izerskie: {
-        name: "Góry Izerskie",
-        center: [50.855, 15.32], zoom: 12, start: [15.394, 50.822],
-        crowds: [{ lat: 50.889, lng: 15.293, radius: 900, label: "Strefa tłumu: Stóg Izerski" }]
-      },
+      izerskie: { name: "Góry Izerskie", center: [50.855, 15.32], zoom: 12, start: [15.394, 50.822], crowds: [{ lat: 50.889, lng: 15.293, radius: 900, label: "Strefa tłumu: Stóg Izerski" }] },
       stolowe: {
-        name: "Góry Stołowe",
-        center: [50.47, 16.34], zoom: 12, start: [16.345, 50.455],
+        name: "Góry Stołowe", center: [50.47, 16.34], zoom: 12, start: [16.345, 50.455],
         crowds: [
           { lat: 50.484, lng: 16.341, radius: 800, label: "Strefa tłumu: Szczeliniec Wielki" },
           { lat: 50.450, lng: 16.286, radius: 700, label: "Strefa tłumu: Błędne Skały" }
         ]
       },
-      sowie: {
-        name: "Góry Sowie",
-        center: [50.68, 16.49], zoom: 12, start: [16.515, 50.665],
-        crowds: [{ lat: 50.680, lng: 16.489, radius: 700, label: "Strefa tłumu: Wielka Sowa" }]
-      },
-      snieznik: {
-        name: "Masyw Śnieżnika",
-        center: [50.21, 16.84], zoom: 12, start: [16.810, 50.230],
-        crowds: [{ lat: 50.207, lng: 16.847, radius: 800, label: "Strefa tłumu: Śnieżnik" }]
-      },
-      rudawy: {
-        name: "Rudawy Janowickie",
-        center: [50.84, 15.90], zoom: 12, start: [15.885, 50.840],
-        crowds: [{ lat: 50.869, lng: 15.885, radius: 500, label: "Strefa tłumu: Sokolik" }]
-      },
+      sowie: { name: "Góry Sowie", center: [50.68, 16.49], zoom: 12, start: [16.515, 50.665], crowds: [{ lat: 50.680, lng: 16.489, radius: 700, label: "Strefa tłumu: Wielka Sowa" }] },
+      snieznik: { name: "Masyw Śnieżnika", center: [50.21, 16.84], zoom: 12, start: [16.810, 50.230], crowds: [{ lat: 50.207, lng: 16.847, radius: 800, label: "Strefa tłumu: Śnieżnik" }] },
+      rudawy: { name: "Rudawy Janowickie", center: [50.84, 15.90], zoom: 12, start: [15.885, 50.840], crowds: [{ lat: 50.869, lng: 15.885, radius: 500, label: "Strefa tłumu: Sokolik" }] },
       bystrzyckie: { name: "Góry Bystrzyckie", center: [50.28, 16.54], zoom: 12, start: [16.530, 50.295], crowds: [] },
       orlickie: { name: "Góry Orlickie", center: [50.35, 16.38], zoom: 12, start: [16.395, 50.365], crowds: [] },
-      opawskie: {
-        name: "Góry Opawskie",
-        center: [50.26, 17.43], zoom: 12, start: [17.420, 50.275],
-        crowds: [{ lat: 50.256, lng: 17.428, radius: 600, label: "Strefa tłumu: Biskupia Kopa" }]
-      },
+      opawskie: { name: "Góry Opawskie", center: [50.26, 17.43], zoom: 12, start: [17.420, 50.275], crowds: [{ lat: 50.256, lng: 17.428, radius: 600, label: "Strefa tłumu: Biskupia Kopa" }] },
       kaczawskie: { name: "Góry Kaczawskie", center: [50.94, 15.86], zoom: 12, start: [15.880, 50.930], crowds: [] },
-      walbrzyskie: {
-        name: "Góry Wałbrzyskie",
-        center: [50.73, 16.25], zoom: 12, start: [16.245, 50.720],
-        crowds: [{ lat: 50.735, lng: 16.247, radius: 500, label: "Strefa tłumu: Borowa" }]
-      },
-      sleza: {
-        name: "Masyw Ślęży",
-        center: [50.865, 16.712], zoom: 12, start: [16.722, 50.880],
-        crowds: [{ lat: 50.865, lng: 16.711, radius: 650, label: "Strefa tłumu: szczyt Ślęży i schronisko" }]
-      },
+      walbrzyskie: { name: "Góry Wałbrzyskie", center: [50.73, 16.25], zoom: 12, start: [16.245, 50.720], crowds: [{ lat: 50.735, lng: 16.247, radius: 500, label: "Strefa tłumu: Borowa" }] },
+      sleza: { name: "Masyw Ślęży", center: [50.865, 16.712], zoom: 12, start: [16.722, 50.880], crowds: [{ lat: 50.865, lng: 16.711, radius: 650, label: "Strefa tłumu: szczyt Ślęży i schronisko" }] },
       swietokrzyskie: {
-        name: "Góry Świętokrzyskie",
-        center: [50.89, 20.95], zoom: 11, start: [20.920, 50.895],
+        name: "Góry Świętokrzyskie", center: [50.89, 20.95], zoom: 11, start: [20.920, 50.895],
         crowds: [
           { lat: 50.892, lng: 20.897, radius: 700, label: "Strefa tłumu: Łysica" },
           { lat: 50.860, lng: 21.050, radius: 700, label: "Strefa tłumu: Święty Krzyż" }
@@ -814,18 +685,13 @@
       }
     ];
 
-    const TRAIL_COLOR_MAP = {
-      red: "#dc2626", blue: "#2563eb", green: "#16a34a", yellow: "#eab308", black: "#111827"
-    };
+    const TRAIL_COLOR_MAP = { red: "#dc2626", blue: "#2563eb", green: "#16a34a", yellow: "#eab308", black: "#111827" };
 
     const customRegionKeys = [];
     function loadCustomRegions() {
       try {
         const saved = JSON.parse(localStorage.getItem(CUSTOM_REGIONS_KEY) || "{}");
-        Object.entries(saved).forEach(([key, data]) => {
-          REGIONS[key] = data;
-          customRegionKeys.push(key);
-        });
+        Object.entries(saved).forEach(([key, data]) => { REGIONS[key] = data; customRegionKeys.push(key); });
       } catch (e) {}
     }
     function saveCustomRegion(key, data) {
@@ -836,39 +702,6 @@
       } catch (e) {}
     }
     loadCustomRegions();
-
-    const ROUTES = [
-      {
-        id: "bukowa-1", region: "bukowa", type: "hike", trailName: "szlak zielony / leśny",
-        title: "Cicha pętla przez Kołowskie Parowy", silence: 92, estKm: 8.5,
-        desc: "Omija szerokie szutry i parkingi. Dobra na spokojne ~2–2.5h.",
-        waypoints: [[14.668, 53.332], [14.685, 53.346], [14.672, 53.359], [14.658, 53.342], [14.668, 53.332]]
-      },
-      {
-        id: "bukowa-2", region: "bukowa", type: "bike", trailName: "boczne dukty",
-        title: "Gravelowa alternatywa na Binowo", silence: 86, estKm: 16.0,
-        desc: "Leśne drogi boczne wokół jeziora Binowskiego z dala od głównego ruchu.",
-        waypoints: [[14.642, 53.317], [14.669, 53.324], [14.702, 53.339], [14.682, 53.315], [14.642, 53.317]]
-      },
-      {
-        id: "tatry-1", region: "tatry", type: "hike", trailName: "szlak boczny",
-        title: "Dolina Lejowa i Siwiańskie Turnie", silence: 89, estKm: 11.2,
-        desc: "Zamiast tłumów w Chochołowskiej — spokojna dolina i puste polany.",
-        waypoints: [[19.839, 49.279], [19.845, 49.257], [19.863, 49.254], [19.855, 49.276]]
-      },
-      {
-        id: "bieszczady-1", region: "bieszczady", type: "hike", trailName: "odcinek mniej uczęszczany",
-        title: "Otryt i opuszczone ścieżki nad Sanem", silence: 95, estKm: 14.5,
-        desc: "Z dala od połonin. Dzikie lasy i cisza.",
-        waypoints: [[22.567, 49.218], [22.615, 49.211], [22.642, 49.194]]
-      },
-      {
-        id: "izerskie-1", region: "izerskie", type: "gravel", trailName: "szutry boczne",
-        title: "Wysoki Grzbiet bocznymi szutrami", silence: 88, estKm: 18.0,
-        desc: "Spokojne szutry izerskie omijające główny ciąg.",
-        waypoints: [[15.394, 50.822], [15.349, 50.829], [15.298, 50.846]]
-      }
-    ];
 
     let activeRegion = "bukowa";
     let activeType = "all";
@@ -896,43 +729,23 @@
     let dragTempLine = null;
     let dragHandleMarker = null;
     let dragAnchorIdx = -1;
+    let mouseMoveRaf = null;
 
     const map = L.map("map").setView(REGIONS[activeRegion].center, REGIONS[activeRegion].zoom);
 
-    const cyclOsm = L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
-      maxZoom: 20, attribution: "&copy; OpenStreetMap &copy; CyclOSM"
-    });
-    const openTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-      maxZoom: 17, attribution: "&copy; OpenStreetMap &copy; OpenTopoMap"
-    });
-    const osmStandard = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: "&copy; OpenStreetMap"
-    });
-    const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 19, attribution: "&copy; Esri"
-    });
+    const cyclOsm = L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", { maxZoom: 20, attribution: "&copy; OpenStreetMap &copy; CyclOSM" });
+    const openTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "&copy; OpenStreetMap &copy; OpenTopoMap" });
+    const osmStandard = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
+    const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "&copy; Esri" });
 
     cyclOsm.addTo(map);
 
-    const trailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {
-      maxZoom: 18, opacity: 0.9, attribution: "&copy; Waymarked Trails"
-    }).addTo(map);
-
-    const cyclingTrailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png", {
-      maxZoom: 18, opacity: 0.85, attribution: "&copy; Waymarked Trails"
-    });
+    const trailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", { maxZoom: 18, opacity: 0.9, attribution: "&copy; Waymarked Trails" }).addTo(map);
+    const cyclingTrailsLayer = L.tileLayer("https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png", { maxZoom: 18, opacity: 0.85, attribution: "&copy; Waymarked Trails" });
 
     L.control.layers(
-      {
-        "Turystyczna (CyclOSM)": cyclOsm,
-        "Topograficzna (OpenTopo)": openTopo,
-        "Klasyczna (OSM)": osmStandard,
-        "Satelita (Esri)": satellite
-      },
-      {
-        "Szlaki piesze": trailsLayer,
-        "Szlaki rowerowe": cyclingTrailsLayer
-      },
+      { "Turystyczna (CyclOSM)": cyclOsm, "Topograficzna (OpenTopo)": openTopo, "Klasyczna (OSM)": osmStandard, "Satelita (Esri)": satellite },
+      { "Szlaki piesze": trailsLayer, "Szlaki rowerowe": cyclingTrailsLayer },
       { position: "topright" }
     ).addTo(map);
 
@@ -953,6 +766,8 @@
     const paceSelect = document.getElementById("paceSelect");
     const preferOfficialTrailsEl = document.getElementById("preferOfficialTrails");
     const avoidAsphaltEl = document.getElementById("avoidAsphalt");
+    const avoidAsphaltLabel = document.getElementById("avoidAsphaltLabel");
+    const avoidAsphaltText = document.getElementById("avoidAsphaltText");
     const toggleViaBtn = document.getElementById("toggleViaBtn");
     const clearViaBtn = document.getElementById("clearViaBtn");
     const clearMapBtn = document.getElementById("clearMapBtn");
@@ -979,11 +794,10 @@
       if (!undoStack.length) return;
       const snap = undoStack.pop();
       updateUndoUI();
-      const target = customRoutes.find(r => r.id === snap.routeId) || ROUTES.find(r => r.id === snap.routeId);
+      const target = customRoutes.find(r => r.id === snap.routeId);
       if (!target) return;
       target.waypoints = snap.waypoints;
       target.coords = snap.coords;
-      target.silence = snap.silence;
       target.title = snap.title;
       target.desc = snap.desc;
       await showRouteOnMap(target);
@@ -997,11 +811,9 @@
     function buildRunPaceOptions() {
       paceSelect.innerHTML = "";
       for (let totalSec = 210; totalSec <= 720; totalSec += 5) {
-        const min = Math.floor(totalSec / 60);
-        const sec = totalSec % 60;
         const opt = document.createElement("option");
         opt.value = totalSec;
-        opt.textContent = `${min}:${String(sec).padStart(2, "0")}`;
+        opt.textContent = `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
         if (totalSec === 360) opt.selected = true;
         paceSelect.appendChild(opt);
       }
@@ -1012,13 +824,18 @@
       const key = type === "all" ? "hike" : type;
       const cfg = DEFAULT_PACE[key] || DEFAULT_PACE.hike;
       paceLabel.textContent = cfg.label;
-      if (key === "run") {
-        paceInput.style.display = "none";
-        paceSelect.style.display = "block";
+      if (key === "run") { paceInput.style.display = "none"; paceSelect.style.display = "block"; }
+      else { paceSelect.style.display = "none"; paceInput.style.display = "block"; paceInput.value = cfg.value; }
+
+      // W trybie gravel automatycznie łączymy szutry z bocznymi asfaltami (unikając głównych dróg)
+      if (key === "gravel") {
+        avoidAsphaltEl.disabled = true;
+        avoidAsphaltLabel.classList.add("disabled");
+        avoidAsphaltText.textContent = "Gravel: automatycznie szutry i boczne asfalty (bez głównych dróg)";
       } else {
-        paceSelect.style.display = "none";
-        paceInput.style.display = "block";
-        paceInput.value = cfg.value;
+        avoidAsphaltEl.disabled = false;
+        avoidAsphaltLabel.classList.remove("disabled");
+        avoidAsphaltText.textContent = "Unikaj asfaltu (szutry, dukty, ścieżki)";
       }
     }
 
@@ -1053,7 +870,7 @@
         dragHandleMarker.on("dragend", async (e) => {
           isDraggingRoute = false;
           justFinishedDrag = true;
-          setTimeout(() => { justFinishedDrag = false; }, 200);
+          setTimeout(() => { justFinishedDrag = false; }, 180);
           map.dragging.enable();
           if (dragTempLine) { map.removeLayer(dragTempLine); dragTempLine = null; }
           const newLatLng = e.target.getLatLng();
@@ -1110,12 +927,10 @@
 
     toggleColorTrailsBtn.addEventListener("click", async () => {
       if (colorTrailsActive) {
-        colorTrailsGroup.clearLayers();
-        colorTrailsActive = false;
+        colorTrailsGroup.clearLayers(); colorTrailsActive = false;
         toggleColorTrailsBtn.classList.remove("active");
         toggleColorTrailsBtn.textContent = "Kolorowe szlaki: WYŁ";
-        setStatus("Ukryto kolorowe szlaki");
-        return;
+        setStatus("Ukryto kolorowe szlaki"); return;
       }
       if (map.getZoom() < 12) { setStatus("Przybliż mapę, aby zobaczyć kolorowe szlaki."); return; }
       const ok = await loadColoredTrailsInView();
@@ -1134,7 +949,7 @@
       const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
       const url = "https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(`[out:json][timeout:12];(node["amenity"="parking"](${bbox});node["tourism"="alpine_hut"](${bbox});node["tourism"="attraction"](${bbox}););out center 120;`);
       try {
-        setStatus("Sprawdzam zatłoczone miejsca w okolicy...");
+        setStatus("Sprawdzam popularne miejsca w okolicy...");
         const res = await fetch(url);
         const data = await res.json();
         dynamicCrowds = (data.elements || []).map(el => ({
@@ -1142,9 +957,7 @@
           radius: el.tags?.tourism === "attraction" ? 450 : 280,
           label: el.tags?.name ? `Popularne miejsce: ${el.tags.name}` : "Parking / atrakcja"
         })).filter(c => c.lat && c.lng);
-        dynamicCrowdsKey = key;
-        renderCrowds();
-        return dynamicCrowds;
+        dynamicCrowdsKey = key; renderCrowds(); return dynamicCrowds;
       } catch (e) { return []; }
     }
 
@@ -1162,8 +975,7 @@
           lat: el.lat, lng: el.lon,
           name: el.tags?.name || (el.tags?.tourism === "viewpoint" ? "Punkt widokowy" : "Szczyt / wieża")
         })).filter(p => p.lat && p.lng);
-        scenicTargetsKey = key;
-        return scenicTargets;
+        scenicTargetsKey = key; return scenicTargets;
       } catch (e) { return []; }
     }
 
@@ -1392,23 +1204,32 @@
       customStartLngLat = [e.latlng.lng, e.latlng.lat]; awaitingMapClick = false;
       shownRouteSignatures.clear(); altIndex = 0;
       setStartMarker(e.latlng.lng, e.latlng.lat); updateStartUI();
-      setStatus(`Ustawiono start`);
+      setStatus("Ustawiono start");
     });
 
+    // Płynniejsze wykrywanie bliskości trasy (requestAnimationFrame)
     map.on("mousemove", (e) => {
       if (isDraggingRoute || !activeEleData || !activeEleData.points.length) return;
-      let bestIdx = 0, bestDist = Infinity;
-      for (let i = 0; i < activeEleData.points.length; i++) {
-        const d = map.distance(e.latlng, [activeEleData.points[i].lat, activeEleData.points[i].lng]);
-        if (d < bestDist) { bestDist = d; bestIdx = i; }
-      }
-      const pt = activeEleData.points[bestIdx];
-      if (map.latLngToContainerPoint(e.latlng).distanceTo(map.latLngToContainerPoint([pt.lat, pt.lng])) < 22) {
-        updateSyncCursor(bestIdx);
-        createOrMoveDragHandle([pt.lat, pt.lng], bestIdx);
-      } else if (!isDraggingRoute) {
-        removeDragHandle(); hideSyncCursor();
-      }
+      if (mouseMoveRaf) return;
+      mouseMoveRaf = requestAnimationFrame(() => {
+        mouseMoveRaf = null;
+        if (isDraggingRoute || !activeEleData || !activeEleData.points.length) return;
+        const pts = activeEleData.points;
+        const step = pts.length > 350 ? 3 : 1;
+        let bestIdx = 0, bestDist = Infinity;
+        for (let i = 0; i < pts.length; i += step) {
+          const d = map.distance(e.latlng, [pts[i].lat, pts[i].lng]);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        const pt = pts[bestIdx];
+        if (map.latLngToContainerPoint(e.latlng).distanceTo(map.latLngToContainerPoint([pt.lat, pt.lng])) < 24) {
+          updateSyncCursor(bestIdx);
+          createOrMoveDragHandle([pt.lat, pt.lng], bestIdx);
+        } else if (!isDraggingRoute) {
+          removeDragHandle();
+          hideSyncCursor();
+        }
+      });
     });
 
     document.getElementById("trailsToggle").addEventListener("change", (e) => e.target.checked ? map.addLayer(trailsLayer) : map.removeLayer(trailsLayer));
@@ -1477,11 +1298,22 @@
       const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
       const preferOfficial = preferOfficialTrailsEl.checked;
       const lonlats = waypoints.map(p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join("|");
+
       let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
-      if (avoidAsphalt && (type === "hike" || type === "nordic" || type === "run")) primary = "hiking-mountain";
-      else if (!avoidAsphalt && type === "run") primary = "trekking";
-      else if (avoidAsphalt && (type === "bike" || type === "gravel")) primary = "mtb-light";
-      const profiles = allowFallback ? [primary, preferOfficial ? "hiking-mountain" : "trekking"] : [primary];
+      if (type === "gravel") {
+        // Gravel zawsze łączy szutry i boczne asfalty, unikając głównych dróg
+        primary = "gravel";
+      } else if (avoidAsphalt && (type === "hike" || type === "nordic" || type === "run")) {
+        primary = "hiking-mountain";
+      } else if (!avoidAsphalt && type === "run") {
+        primary = "trekking";
+      } else if (avoidAsphalt && type === "bike") {
+        primary = "mtb-light";
+      }
+
+      const profiles = allowFallback
+        ? (type === "gravel" ? ["gravel", "trekking"] : [primary, preferOfficial ? "hiking-mountain" : "trekking"])
+        : [primary];
 
       for (const profile of profiles) {
         try {
@@ -1516,12 +1348,13 @@
       a.click();
     }
 
+    // Lżejsze i płynniejsze przeliczanie po drag & drop (6 kotwic zamiast 10)
     async function rerouteAfterDrag(draggedLatLng, routeIdx) {
-      const active = customRoutes.find(r => r.id === activeRouteId) || ROUTES.find(r => r.id === activeRouteId);
+      const active = customRoutes.find(r => r.id === activeRouteId);
       if (!active || !active.coords || active.coords.length < 10) return;
       const oldKm = calcDistanceKm(active.coords);
       const coords = active.coords;
-      const step = Math.max(1, Math.floor((coords.length - 1) / 10));
+      const step = Math.max(1, Math.floor((coords.length - 1) / 6));
       const newWaypoints = [];
       let inserted = false;
 
@@ -1547,23 +1380,21 @@
         routeId: active.id,
         waypoints: active.waypoints ? active.waypoints.map(p => [...p]) : [],
         coords: active.coords.map(p => [...p]),
-        silence: active.silence, title: active.title, desc: active.desc
+        title: active.title, desc: active.desc
       });
       updateUndoUI();
 
-      const hits = crowdOverlapCount(newCoords, lastModeQuiet);
-      const silenceScore = hits === 0 ? 96 : Math.max(65, 94 - hits * 4);
       const ele = calcElevationStats(newCoords);
       const eleTxt = ele ? ` · ↗ ${ele.ascent} m / ↘ ${ele.descent} m` : "";
       const cfg = MODE_CONFIG[active.type] || MODE_CONFIG.hike;
 
-      active.waypoints = newWaypoints; active.coords = newCoords; active.silence = silenceScore;
+      active.waypoints = newWaypoints; active.coords = newCoords;
       active.title = `${REGIONS[activeRegion].name}: edytowana pętla ~${realKm} km`;
       active.desc = `Zmieniono ręcznie${eleTxt}. Szacowany czas: ~${estimateHours(realKm, active.type)} h (${cfg.label}).`;
 
       await showRouteOnMap(active); renderRoutes();
       setStatus(`Zaktualizowano trasę (~${realKm} km)`);
-      showAdvisorNote(`<strong>Gotowe:</strong> nowy przebieg ma ${realKm} km${eleTxt} (cisza ${silenceScore}/100). <button type="button" class="link-btn" onclick="undoLastDrag()" style="margin-left:4px; color:#92400e;">↩ Cofnij</button>`);
+      showAdvisorNote(`<strong>Gotowe:</strong> nowy przebieg ma ${realKm} km${eleTxt}. <button type="button" class="link-btn" onclick="undoLastDrag()" style="margin-left:4px; color:#92400e;">↩ Cofnij</button>`);
     }
 
     async function showRouteOnMap(route) {
@@ -1617,11 +1448,9 @@
       const mode = document.getElementById("goalMode").value;
       const val = Math.max(1, parseFloat(document.getElementById("goalValue").value) || 2);
       const type = activeType === "all" ? "hike" : activeType;
-      const avoidAsphalt = avoidAsphaltEl.checked;
-      const cfg = MODE_CONFIG[type] || MODE_CONFIG.hike;
+      const avoidAsphalt = type === "gravel" ? false : avoidAsphaltEl.checked;
       const targetKm = mode === "hours" ? val * getEffectiveSpeedKmh(type) : val;
       const maxTolerance = type === "run" ? 0.03 : 0.12;
-      const tolPercent = type === "run" ? 3 : 12;
 
       const isWithinTolerance = km => km > 0 && Math.abs(km - targetKm) / targetKm <= maxTolerance;
       const routeSignature = (coords, km) => {
@@ -1672,7 +1501,7 @@
           best = { name: `przez ${viaPoints.length} pkt`, waypoints, coords, realKm, hits: crowdOverlapCount(coords, useQuietMode), customVia: true, isFallback: false };
         }
       } else {
-        setStatus(useQuietMode ? `Szukam cichej trasy (#${altIndex + 1})...` : `Wyznaczam pętlę (#${altIndex + 1})...`);
+        setStatus(useQuietMode ? `Szukam spokojnej trasy (#${altIndex + 1})...` : `Wyznaczam pętlę (#${altIndex + 1})...`);
         const rot = altIndex * 36;
         const candidates = [
           { name: "północno-wschodni", angle: 10 + rot },
@@ -1726,11 +1555,10 @@
       }
       if (best.sig) shownRouteSignatures.add(best.sig);
 
-      const silenceScore = best.hits === 0 ? 96 : Math.max(65, 94 - best.hits * 4);
       const ele = calcElevationStats(best.coords);
       const eleTxt = ele ? ` · ↗ ${ele.ascent} m / ↘ ${ele.descent} m` : "";
       const crowdNote = useQuietMode
-        ? (best.hits === 0 ? "z dala od głównych parkingów i tłumów" : `blisko popularnego miejsca (${best.hits} pkt)`)
+        ? (best.hits === 0 ? "z dala od głównych parkingów i tłumów" : "mija popularniejsze miejsce po drodze")
         : "wyznaczona bez analizy tłumów";
       const viaTitle = best.customVia ? `własna pętla (${viaPoints.length} pkt)` : modeLabel;
       const diffPct = Math.round((Math.abs(best.realKm - targetKm) / targetKm) * 100);
@@ -1740,14 +1568,13 @@
         id: "gen-" + Date.now(), region: activeRegion, type,
         trailName: best.customVia ? `przez ${viaPoints.length} pkt` : `kierunek ${best.name}`,
         title: `${reg.name}: ${viaTitle} ~${best.realKm} km`,
-        silence: silenceScore,
         desc: `${crowdNote.charAt(0).toUpperCase() + crowdNote.slice(1)}${eleTxt}. Szacowany czas: ~${estimateHours(best.realKm, type)} h.`,
         waypoints: best.waypoints, coords: best.coords, isCustom: true
       };
 
       clearUndoStack();
       customRoutes.unshift(routeObj);
-      showAdvisorNote(`<strong>Gotowe!</strong> ${viaTitle} — ${best.realKm} km${eleTxt}, cisza <strong>${silenceScore}/100</strong> (${crowdNote}).${fallbackNote}`);
+      showAdvisorNote(`<strong>Gotowe!</strong> ${viaTitle} — ${best.realKm} km${eleTxt} (${crowdNote}).${fallbackNote}`);
       setStatus("Gotowe — najedź na trasę, aby ją poprawić");
       await showRouteOnMap(routeObj);
       renderRoutes();
@@ -1768,14 +1595,10 @@
     function renderRoutes() {
       const list = document.getElementById("routeList");
       list.innerHTML = "";
-      const minSilence = parseInt(document.getElementById("minSilence").value, 10) || 0;
-      const all = [
-        ...customRoutes.filter(r => !r.region || r.region === activeRegion),
-        ...ROUTES.filter(r => r.region === activeRegion && (r.silence || 0) >= minSilence)
-      ].filter(r => activeType === "all" || r.type === activeType || r.isCustom);
+      const all = customRoutes.filter(r => !r.region || r.region === activeRegion);
 
       if (!all.length) {
-        list.innerHTML = `<div class="card"><div class="desc" style="margin:0;">Nie masz tu jeszcze tras. Kliknij <strong>🌲 Pętla w ciszy</strong> powyżej, aby wygenerować pierwszą!</div></div>`;
+        list.innerHTML = `<div class="card"><div class="desc" style="margin:0;">Nie masz tu jeszcze wygenerowanych tras. Wybierz aktywność i kliknij <strong>🌲 Pętla w ciszy</strong> lub <strong>⚡ Szybka pętla</strong>.</div></div>`;
         return;
       }
 
@@ -1783,7 +1606,7 @@
         const card = document.createElement("div");
         card.className = "card" + (r.id === activeRouteId ? " selected" : "");
         const cached = r.coords || routeCache[r.id];
-        const km = cached ? calcDistanceKm(cached) : r.estKm;
+        const km = cached ? calcDistanceKm(cached) : null;
         const ele = cached ? calcElevationStats(cached) : null;
         const eleBadge = ele ? ` · ↗ ${ele.ascent} m` : "";
         const hours = km ? estimateHours(km, r.type) : null;
@@ -1792,7 +1615,6 @@
         card.innerHTML = `
           <div class="card-top">
             <h3><span class="trail-dot"></span>${r.title}</h3>
-            <span class="badge-silence">${r.silence ? "Cisza " + r.silence : "GPX"}</span>
           </div>
           <div class="meta">${modeLabel} · ${r.trailName || "GPX"}${km ? ` · ~${km} km (${hours} h)` : ""}${eleBadge}</div>
           <div class="desc">${r.desc}</div>
@@ -1837,8 +1659,6 @@
       };
       reader.readAsText(file);
     });
-
-    document.getElementById("minSilence").addEventListener("change", renderRoutes);
 
     renderRegionSelect();
     updatePaceUI(activeType);
