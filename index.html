@@ -136,7 +136,6 @@
       box-shadow: 0 0 0 1px var(--primary);
     }
 
-    /* Przełącznik Pętla / A → B */
     .trip-toggle {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -188,12 +187,7 @@
     }
     .field input:focus, .field select:focus { border-color: var(--primary); }
 
-    /* Punkty Start (A) i Meta (B) */
-    .point-box {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    .point-box { display: flex; flex-direction: column; gap: 6px; }
     .point-btn {
       display: flex;
       align-items: center;
@@ -650,18 +644,18 @@
     const MAX_ALTERNATIVES = 10;
 
     const MODE_CONFIG = {
-      hike:   { label: "Pieszo",           speed: 4.2,  profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 190 },
-      nordic: { label: "Nordic / Spacer",  speed: 3.5,  profile: "hiking-mountain", offroadProfile: "hiking-mountain", radiusFactor: 195 },
-      run:    { label: "Bieganie / Trail", speed: 10.0, profile: "trekking",        offroadProfile: "hiking-mountain", radiusFactor: 210 },
-      bike:   { label: "Rower",            speed: 20,   profile: "trekking",        offroadProfile: "mtb-light",       radiusFactor: 240 },
-      gravel: { label: "Gravel",           speed: 22,   profile: "gravel",          offroadProfile: "gravel",          radiusFactor: 250 }
+      hike:   { label: "Pieszo",           speed: 4.2,  profile: "hiking-mountain",     offroadProfile: "hiking-mountain", radiusFactor: 190 },
+      nordic: { label: "Nordic / Spacer",  speed: 3.5,  profile: "hiking-mountain",     offroadProfile: "hiking-mountain", radiusFactor: 195 },
+      run:    { label: "Bieganie / Trail", speed: 10.0, profile: "trekking",            offroadProfile: "hiking-mountain", radiusFactor: 210 },
+      bike:   { label: "Rower",            speed: 22,   profile: "fastbike-lowtraffic", offroadProfile: "trekking",        radiusFactor: 240 },
+      gravel: { label: "Gravel",           speed: 22,   profile: "gravel",              offroadProfile: "gravel",          radiusFactor: 250 }
     };
 
     const DEFAULT_PACE = {
       hike:   { value: 4.2, unit: "km/h",   label: "Prędkość (km/h)" },
       nordic: { value: 3.5, unit: "km/h",   label: "Prędkość (km/h)" },
       run:    { value: 6.0, unit: "min/km", label: "Tempo (min/km)" },
-      bike:   { value: 20,  unit: "km/h",   label: "Prędkość (km/h)" },
+      bike:   { value: 22,  unit: "km/h",   label: "Prędkość (km/h)" },
       gravel: { value: 22,  unit: "km/h",   label: "Prędkość (km/h)" }
     };
 
@@ -792,11 +786,10 @@
     }
     loadCustomRegions();
 
-    // Stan aplikacji
     let activeRegion = "bukowa";
     let activeType = "all";
-    let tripMode = "loop"; // "loop" | "p2p"
-    let pickTarget = "start"; // "start" | "end" | "via" | null
+    let tripMode = "loop";
+    let pickTarget = "start";
     let startLngLat = null;
     let endLngLat = null;
     let viaPoints = [];
@@ -1013,6 +1006,10 @@
         avoidAsphaltEl.disabled = true;
         avoidAsphaltLabel.classList.add("disabled");
         avoidAsphaltText.textContent = "Gravel: automatycznie szutry i boczne asfalty (bez głównych dróg)";
+      } else if (key === "bike") {
+        avoidAsphaltEl.disabled = true;
+        avoidAsphaltLabel.classList.add("disabled");
+        avoidAsphaltText.textContent = "Rower: domyślnie asfalty i boczne drogi (szosa / trekking)";
       } else {
         avoidAsphaltEl.disabled = false;
         avoidAsphaltLabel.classList.remove("disabled");
@@ -1479,12 +1476,12 @@
 
       let primary = avoidAsphalt ? cfg.offroadProfile : cfg.profile;
       if (type === "gravel") primary = "gravel";
+      else if (type === "bike") primary = "fastbike-lowtraffic";
       else if (avoidAsphalt && (type === "hike" || type === "nordic" || type === "run")) primary = "hiking-mountain";
       else if (!avoidAsphalt && type === "run") primary = "trekking";
-      else if (avoidAsphalt && type === "bike") primary = "mtb-light";
 
       const profiles = allowFallback
-        ? (type === "gravel" ? ["gravel", "trekking"] : [primary, preferOfficial ? "hiking-mountain" : "trekking"])
+        ? (type === "gravel" ? ["gravel", "trekking"] : (type === "bike" ? ["fastbike-lowtraffic", "trekking"] : [primary, preferOfficial ? "hiking-mountain" : "trekking"]))
         : [primary];
 
       for (const profile of profiles) {
@@ -1607,7 +1604,6 @@
     async function generateRoute(useQuietMode) {
       lastModeQuiet = useQuietMode;
 
-      // Wymuszamy wskazanie punktu startowego (i mety w trybie A → B)
       if (!startLngLat) {
         pickTarget = "start";
         updatePointButtonsUI();
@@ -1624,13 +1620,12 @@
       }
 
       const type = activeType === "all" ? "hike" : activeType;
-      const avoidAsphalt = type === "gravel" ? false : avoidAsphaltEl.checked;
+      const avoidAsphalt = (type === "gravel" || type === "bike") ? false : avoidAsphaltEl.checked;
       const reg = REGIONS[activeRegion];
 
       setGeneratingState(true);
       if (useQuietMode) await fetchDynamicCrowdsInView();
 
-      // === TRYB A → B ===
       if (tripMode === "p2p") {
         setStatus(`Wyznaczam trasę A → B (wariant #${altIndex + 1})...`);
         const waypoints = [startLngLat, ...viaPoints, endLngLat];
@@ -1668,7 +1663,6 @@
         return;
       }
 
-      // === TRYB PĘTLA ===
       const mode = document.getElementById("goalMode").value;
       const val = Math.max(1, parseFloat(document.getElementById("goalValue").value) || 2);
       const targetKm = mode === "hours" ? val * getEffectiveSpeedKmh(type) : val;
