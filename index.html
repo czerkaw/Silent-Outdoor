@@ -627,7 +627,6 @@
               <div class="layer-pills">
                 <label class="checkbox-inline"><input type="checkbox" id="trailsToggle" checked /> Szlaki piesze</label>
                 <label class="checkbox-inline"><input type="checkbox" id="crowdsToggle" /> Strefy tłumu</label>
-                <label class="checkbox-inline"><input type="checkbox" id="closuresToggle" checked /> Ostrzeżenia zimowe</label>
               </div>
             </div>
           </details>
@@ -773,60 +772,36 @@
       }
     };
 
-    const SEASONAL_CLOSURES = [
-      // === TATRY (TPN: 1 grudnia – 15 maja) ===
-      {
-        name: "TPN: Świstówka Roztocka (Morskie Oko – Dolina Pięciu Stawów)",
-        coords: [[49.203, 20.071], [49.207, 20.056], [49.211, 20.049], [49.213, 20.046]],
-        note: "Stałe zamknięcie zimowe (1 grudnia – 15 maja, zagrożenie lawinowe)."
-      },
-      {
-        name: "TPN: Dolina Tomanowa – Chuda Przełączka",
-        coords: [[49.233, 19.869], [49.235, 19.882], [49.237, 19.892]],
-        note: "Stałe zamknięcie zimowe (1 grudnia – 15 maja, ochrona przyrody i lawiny)."
-      },
-      {
-        name: "TPN: Przełęcz w Grzybowcu – Wyżnia Kondracka Przełęcz",
-        coords: [[49.257, 19.914], [49.254, 19.926], [49.251, 19.932]],
-        note: "Stałe zamknięcie zimowe (1 grudnia – 15 maja)."
-      },
-      // === BABIA GÓRA (BgPN) ===
-      {
-        name: "BgPN: Żółty szlak „Perć Akademików”",
-        coords: [[49.583, 19.527], [49.578, 19.530], [49.573, 19.529]],
-        note: "Szlak jednokierunkowy (do góry), zamykany corocznie w sezonie zimowym z powodu lawin i oblodzenia."
-      },
-      // === KARKONOSZE (KPN) ===
-      {
-        name: "KPN: Kocioł Małego Stawu (Domek Myśliwski – Samotnia)",
-        coords: [[50.746, 15.698], [50.742, 15.706], [50.739, 15.712]],
-        note: "Zamykane w sezonie zimowym (zagrożenie lawinowe)."
-      },
-      {
-        name: "KPN: Kocioł Łomniczki",
-        coords: [[50.741, 15.729], [50.737, 15.729], [50.733, 15.726]],
-        note: "Zamykane w sezonie zimowym (zagrożenie lawinowe)."
-      },
-      {
-        name: "KPN: Droga Jubileuszowa na Śnieżkę",
-        coords: [[50.734, 15.730], [50.735, 15.735], [50.736, 15.740]],
-        note: "Odcinek zamykany zimą ze względu na oblodzenie i nawisy śnieżne."
-      },
-      {
-        name: "KPN: Biały Jar (fragment żółtego szlaku)",
-        coords: [[50.743, 15.718], [50.740, 15.721], [50.737, 15.723]],
-        note: "Zamykane w sezonie zimowym (zagrożenie lawinowe)."
-      }
-    ];
-
+    // Oficjalne komunikaty parków i służb ratunkowych (pokazywane tylko w sezonie zimowym: XI–IV)
     const PARK_LINKS = {
-      tatry: { label: "TPN (Tatry)", url: "https://tpn.gov.pl/komunikat-turystyczny" },
-      karkonosze: { label: "KPN (Karkonosze)", url: "https://kpn.gov.pl/komunikat-turystyczny" },
-      beskid_zywiecki: { label: "BgPN (Babia Góra)", url: "https://bgpn.gov.pl/" },
-      bieszczady: { label: "BdPN (Bieszczady)", url: "https://bdpn.gov.pl/" },
-      stolowe: { label: "PNGS (Góry Stołowe)", url: "https://pngs.gov.pl/komunikat-turystyczny" },
-      gorce: { label: "GPN (Gorce)", url: "https://gpn.gov.pl/" },
-      pieniny: { label: "PPN (Pieniny)", url: "https://pieninypn.pl/" }
+      tatry: {
+        label: "TPN (komunikat)", url: "https://tpn.gov.pl/komunikat-turystyczny",
+        rescueLabel: "TOPR (lawiny)", rescueUrl: "https://lawiny.topr.pl/"
+      },
+      karkonosze: {
+        label: "KPN (komunikat)", url: "https://kpn.gov.pl/komunikat-turystyczny",
+        rescueLabel: "GOPR Karkonosze", rescueUrl: "https://www.gopr.org/"
+      },
+      beskid_zywiecki: {
+        label: "BgPN (Babia Góra)", url: "https://bgpn.gov.pl/",
+        rescueLabel: "GOPR Beskidy", rescueUrl: "https://www.gopr.org/"
+      },
+      bieszczady: {
+        label: "BdPN (Bieszczady)", url: "https://bdpn.gov.pl/",
+        rescueLabel: "GOPR Bieszczady", rescueUrl: "https://www.gopr.org/"
+      },
+      stolowe: {
+        label: "PNGS (Góry Stołowe)", url: "https://pngs.gov.pl/komunikat-turystyczny",
+        rescueLabel: "GOPR", rescueUrl: "https://www.gopr.org/"
+      },
+      gorce: {
+        label: "GPN (Gorce)", url: "https://gpn.gov.pl/",
+        rescueLabel: "GOPR Podhale", rescueUrl: "https://www.gopr.org/"
+      },
+      pieniny: {
+        label: "PPN (Pieniny)", url: "https://pieninypn.pl/",
+        rescueLabel: "GOPR Podhale", rescueUrl: "https://www.gopr.org/"
+      }
     };
 
     const TRAIL_COLOR_MAP = { red: "#dc2626", blue: "#2563eb", green: "#16a34a", yellow: "#eab308", black: "#111827" };
@@ -878,7 +853,7 @@
     const map = L.map("map").setView(REGIONS[activeRegion].center, REGIONS[activeRegion].zoom);
 
     const cyclOsm = L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", { maxZoom: 20, attribution: "&copy; OpenStreetMap &copy; CyclOSM" });
-    const openTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "&copy; OpenStreetMap &copy; OpenTopoMap" });
+    const openTopo = L.tileLayer("https://{s}.tile-opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "&copy; OpenStreetMap &copy; OpenTopoMap" });
     const osmStandard = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
     const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "&copy; Esri" });
 
@@ -895,7 +870,6 @@
 
     const crowdGroup = L.layerGroup();
     const colorTrailsGroup = L.layerGroup().addTo(map);
-    const seasonalClosuresGroup = L.layerGroup().addTo(map);
     const viaGroup = L.layerGroup().addTo(map);
     const routeGroup = L.layerGroup().addTo(map);
     let startMarker = null;
@@ -937,16 +911,21 @@
     const eleHover = document.getElementById("eleHover");
     const eleChart = document.getElementById("eleChart");
 
+    function isWinterSeason() {
+      const m = new Date().getMonth(); // 0=Sty ... 3=Kwi, ..., 10=Lis, 11=Gru
+      return m >= 10 || m <= 3;
+    }
+
     function updateParkAlert() {
       const park = PARK_LINKS[activeRegion];
-      if (!park) {
+      if (!park || !isWinterSeason()) {
         parkAlertBox.style.display = "none";
         return;
       }
       parkAlertBox.innerHTML =
-        `<strong>⚠️ Ważne przed wyjściem:</strong> linie na mapie to tylko stałe zamknięcia sezonowe. ` +
-        `Zawsze sprawdzaj bieżące komunikaty, lawiny i wiatrołomy: ` +
-        `<a href="${park.url}" target="_blank" rel="noopener noreferrer">${park.label} ↗</a>`;
+        `<strong>❄️ Sezon zimowy (XI–IV):</strong> przed wyjściem sprawdź aktualne zamknięcia szlaków i warunki lawinowe: ` +
+        `<a href="${park.url}" target="_blank" rel="noopener noreferrer">${park.label} ↗</a> · ` +
+        `<a href="${park.rescueUrl}" target="_blank" rel="noopener noreferrer">${park.rescueLabel} ↗</a>`;
       parkAlertBox.style.display = "block";
     }
 
@@ -1235,15 +1214,6 @@
       return scenicTargets.find(t => map.distance([lat, lng], [t.lat, t.lng]) <= maxMeters) || null;
     }
 
-    function renderSeasonalClosures() {
-      seasonalClosuresGroup.clearLayers();
-      SEASONAL_CLOSURES.forEach(item => {
-        L.polyline(item.coords, { color: "#111827", weight: 6, dashArray: "8 8", opacity: 0.9 })
-          .bindPopup(`<strong>⚠️ ${item.name}</strong><br/>${item.note}`).addTo(seasonalClosuresGroup);
-        L.polyline(item.coords, { color: "#facc15", weight: 3, dashArray: "8 8", dashOffset: "8", opacity: 0.95 }).addTo(seasonalClosuresGroup);
-      });
-    }
-
     function calcElevationStats(latlngs) {
       const eles = latlngs.map(p => (p.length >= 3 && typeof p[2] === "number" ? p[2] : null)).filter(v => v !== null);
       if (eles.length < 2) return null;
@@ -1484,7 +1454,6 @@
 
     document.getElementById("trailsToggle").addEventListener("change", (e) => e.target.checked ? map.addLayer(trailsLayer) : map.removeLayer(trailsLayer));
     document.getElementById("crowdsToggle").addEventListener("change", (e) => e.target.checked ? map.addLayer(crowdGroup) : map.removeLayer(crowdGroup));
-    document.getElementById("closuresToggle").addEventListener("change", (e) => e.target.checked ? map.addLayer(seasonalClosuresGroup) : map.removeLayer(seasonalClosuresGroup));
 
     function setStatus(text) { document.getElementById("statusBox").textContent = text; }
     function showAdvisorNote(html) { advisorBox.innerHTML = html; advisorBox.style.display = "block"; }
@@ -1943,7 +1912,6 @@
     updateTripModeUI();
     renderViaMarkers();
     renderCrowds();
-    renderSeasonalClosures();
     updateParkAlert();
     renderRoutes();
     updateUndoUI();
