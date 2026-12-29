@@ -1506,6 +1506,25 @@
       return result;
     }
 
+    function isOutAndBack(coords) {
+      if (coords.length < 40) return false;
+      const half = Math.floor(coords.length / 2);
+      let sameCount = 0;
+      const step = Math.max(1, Math.floor(half / 25));
+      let checked = 0;
+      for (let i = 0; i < half; i += step) {
+        const p = coords[i];
+        checked++;
+        for (let j = half; j < coords.length; j += step) {
+          if (map.distance([p[0], p[1]], [coords[j][0], coords[j][1]]) < 80) {
+            sameCount++;
+            break;
+          }
+        }
+      }
+      return checked > 0 && (sameCount / checked) > 0.45;
+    }
+
     function estimateHours(km, type) { return +(km / getEffectiveSpeedKmh(type)).toFixed(1); }
 
     function crowdOverlapCount(latlngs, useDynamic = false) {
@@ -1742,7 +1761,7 @@
             const extResults = await Promise.all(angles.map(async (angle) => {
               const extLoop = buildDirectionalLoop(anchor, missingKm, type, angle);
               const extWp = [startLngLat, ...viaPoints, ...extLoop.slice(1, -1), startLngLat];
-              const extRaw = await fetchBRouterCoords(extWp, type, avoidAsphalt, false, 0);
+              const extRaw = await fetchBRouterCoords(extWp, type, avoidAsphalt, true, 0);
               if (!extRaw) return null;
               const extKm = calcDistanceKm(extRaw);
               const extHits = crowdOverlapCount(extRaw, useQuietMode);
@@ -1755,30 +1774,34 @@
         }
       } else {
         setStatus(useQuietMode ? `Szukam spokojnej trasy (#${altIndex + 1})...` : `Wyznaczam pętlę (#${altIndex + 1})...`);
-        const rot = altIndex * 36;
+        const rot = altIndex * 30;
         const candidates = [
-          { name: "północno-wschodni", angle: 10 + rot },
-          { name: "południowo-wschodni", angle: 100 + rot },
-          { name: "południowo-zachodni", angle: 190 + rot },
-          { name: "północno-zachodni", angle: 280 + rot }
+          { name: "północno-wschodni",   angle: 15 + rot },
+          { name: "wschodni",            angle: 75 + rot },
+          { name: "południowo-wschodni", angle: 135 + rot },
+          { name: "południowo-zachodni", angle: 195 + rot },
+          { name: "zachodni",            angle: 255 + rot },
+          { name: "północno-zachodni",   angle: 315 + rot }
         ];
         let fallbackBest = null;
 
         const results = await Promise.all(candidates.map(async (c) => {
           const waypoints = buildDirectionalLoop(startLngLat, targetKm, type, c.angle);
-          const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, false, 0);
+          const rawCoords = await fetchBRouterCoords(waypoints, type, avoidAsphalt, true, 0);
           if (!rawCoords) return null;
+          if (isOutAndBack(rawCoords)) return null;
+
           const rawKm = calcDistanceKm(rawCoords);
           const cleaned = type === "hike" ? removeDumbDeadEnds(rawCoords, 35) : removeDeadEnds(rawCoords, 65);
           let coords = calcDistanceKm(cleaned) >= rawKm * 0.8 ? cleaned : rawCoords;
           let realKm = calcDistanceKm(coords);
 
-          const maxRetry = type === "run" ? 5 : 3;
+          const maxRetry = type === "run" ? 4 : 2;
           for (let attempt = 0; attempt < maxRetry; attempt++) {
             if (isWithinTolerance(realKm)) break;
             const scale = Math.max(0.45, Math.min(2.2, targetKm / realKm));
             const retryRaw = await fetchBRouterCoords(buildDirectionalLoop(startLngLat, targetKm * scale, type, c.angle), type, avoidAsphalt, true, 0);
-            if (!retryRaw) break;
+            if (!retryRaw || isOutAndBack(retryRaw)) break;
             const rCleaned = type === "hike" ? removeDumbDeadEnds(retryRaw, 35) : removeDeadEnds(retryRaw, 65);
             const rKm = calcDistanceKm(rCleaned);
             if (Math.abs(rKm - targetKm) < Math.abs(realKm - targetKm)) { coords = rCleaned; realKm = rKm; }
